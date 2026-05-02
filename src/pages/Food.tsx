@@ -1,0 +1,307 @@
+import { useState, useEffect } from 'react';
+import PageHeader from '@/components/PageHeader';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogHeader } from '@/components/ui/dialog';
+import { Plus, Search, X, Loader2, Trash2 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { todayISO } from '@/lib/macros';
+import { useFoodLog, sumMacros } from '@/hooks/useDailyData';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+
+type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
+const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
+
+interface FoodItem {
+  id?: string;
+  name: string;
+  brand?: string | null;
+  serving_label: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  source?: string;
+  external_id?: string;
+}
+
+export default function Food() {
+  const [meal, setMeal] = useState<Meal>(currentMealGuess());
+  const { data: foods = [] } = useFoodLog();
+  const totals = sumMacros(foods as any);
+  const today = todayISO();
+
+  return (
+    <div className="px-5 pb-8">
+      <PageHeader title="Food" subtitle={today} right={
+        <div className="text-right">
+          <div className="text-lg font-bold tabular-nums">{Math.round(totals.calories)}</div>
+          <div className="text-[10px] text-muted-foreground uppercase tracking-wider">kcal today</div>
+        </div>
+      } />
+
+      <Tabs value={meal} onValueChange={v => setMeal(v as Meal)}>
+        <TabsList className="grid grid-cols-4 w-full bg-secondary rounded-xl h-11">
+          {MEALS.map(m => (
+            <TabsTrigger key={m} value={m} className="capitalize text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm rounded-lg">
+              {m}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {MEALS.map(m => (
+          <TabsContent key={m} value={m} className="mt-4 space-y-3">
+            <MealSection meal={m} entries={(foods as any[]).filter(f => f.meal === m)} />
+          </TabsContent>
+        ))}
+      </Tabs>
+    </div>
+  );
+}
+
+function currentMealGuess(): Meal {
+  const h = new Date().getHours();
+  if (h < 11) return 'breakfast';
+  if (h < 15) return 'lunch';
+  if (h < 21) return 'dinner';
+  return 'snacks';
+}
+
+function MealSection({ meal, entries }: { meal: Meal; entries: any[] }) {
+  const totals = sumMacros(entries);
+  const { user } = useAuth();
+  const qc = useQueryClient();
+
+  const del = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('food_log').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      toast.success('Removed');
+    },
+  });
+
+  return (
+    <>
+      <AddFoodDialog meal={meal} />
+
+      {entries.length === 0 ? (
+        <div className="text-center py-10 text-muted-foreground text-sm">No {meal} logged yet.</div>
+      ) : (
+        <div className="space-y-2">
+          {entries.map(f => (
+            <div key={f.id} className="bg-card border border-border rounded-xl p-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-medium truncate">{f.name}</div>
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  {Number(f.servings)} × · {Math.round(f.calories)} kcal · P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}
+                </div>
+              </div>
+              <button onClick={() => del.mutate(f.id)} className="p-2 text-muted-foreground hover:text-danger">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+          <div className="text-right text-xs text-muted-foreground pt-2 tabular-nums">
+            Meal total: <b className="text-foreground">{Math.round(totals.calories)}</b> kcal · P{Math.round(totals.protein)} C{Math.round(totals.carbs)} F{Math.round(totals.fat)}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function AddFoodDialog({ meal }: { meal: Meal }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
+  const [picked, setPicked] = useState<FoodItem | null>(null);
+  const [servings, setServings] = useState('1');
+  const [notes, setNotes] = useState('');
+  const { user } = useAuth();
+  const qc = useQueryClient();
+
+  useEffect(() => { const t = setTimeout(() => setDebouncedQ(q), 300); return () => clearTimeout(t); }, [q]);
+
+  const { data: seedResults = [] } = useQuery({
+    queryKey: ['foods', debouncedQ],
+    enabled: open,
+    queryFn: async () => {
+      let query = supabase.from('foods').select('*').limit(40);
+      if (debouncedQ) query = query.ilike('name', `%${debouncedQ}%`);
+      const { data } = await query;
+      return (data ?? []) as FoodItem[];
+    },
+  });
+
+  const { data: offResults = [] } = useQuery({
+    queryKey: ['off', debouncedQ],
+    enabled: open && debouncedQ.length > 2,
+    queryFn: async () => {
+      try {
+        const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(debouncedQ)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments,serving_size`);
+        const j = await r.json();
+        const items: FoodItem[] = (j.products ?? [])
+          .filter((p: any) => p.product_name && p.nutriments?.['energy-kcal_100g'])
+          .map((p: any) => ({
+            name: p.product_name,
+            brand: p.brands ?? null,
+            serving_label: p.serving_size || '100g',
+            calories: Number(p.nutriments['energy-kcal_100g']) || 0,
+            protein: Number(p.nutriments.proteins_100g) || 0,
+            carbs: Number(p.nutriments.carbohydrates_100g) || 0,
+            fat: Number(p.nutriments.fat_100g) || 0,
+            source: 'openfoodfacts',
+            external_id: p.code,
+          }));
+        return items;
+      } catch { return []; }
+    },
+  });
+
+  const add = useMutation({
+    mutationFn: async () => {
+      if (!picked) throw new Error('Pick a food');
+      const s = Number(servings) || 1;
+      let foodId: string | undefined = picked.id;
+      if (!foodId && picked.source === 'openfoodfacts') {
+        // save to library
+        const { data, error } = await supabase.from('foods').insert({
+          user_id: user!.id,
+          name: picked.name, brand: picked.brand,
+          serving_label: picked.serving_label,
+          calories: picked.calories, protein: picked.protein, carbs: picked.carbs, fat: picked.fat,
+          source: 'openfoodfacts', external_id: picked.external_id,
+        }).select('id').single();
+        if (error) throw error;
+        foodId = data.id;
+      }
+      const { error } = await supabase.from('food_log').insert({
+        user_id: user!.id,
+        log_date: todayISO(),
+        meal,
+        food_id: foodId,
+        name: picked.name + (picked.brand ? ` (${picked.brand})` : ''),
+        servings: s,
+        calories: picked.calories * s,
+        protein: picked.protein * s,
+        carbs: picked.carbs * s,
+        fat: picked.fat * s,
+        notes: notes || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success(`Added to ${meal}`);
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      setOpen(false); setPicked(null); setQ(''); setServings('1'); setNotes('');
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button className="w-full h-12 rounded-2xl text-base font-semibold"><Plus className="h-4 w-4 mr-1.5" /> Add to {meal}</Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md max-h-[90vh] flex flex-col p-0 gap-0">
+        <DialogHeader className="p-5 pb-3 border-b">
+          <DialogTitle className="capitalize">Add to {meal}</DialogTitle>
+        </DialogHeader>
+
+        {!picked ? (
+          <>
+            <div className="p-4 pb-2 relative">
+              <Search className="h-4 w-4 absolute left-7 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search foods…" className="pl-9 h-11" autoFocus />
+            </div>
+            <div className="overflow-y-auto px-2 pb-4 space-y-1 flex-1">
+              {seedResults.length > 0 && (
+                <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Library</div>
+              )}
+              {seedResults.map(f => <FoodRow key={f.id} f={f} onPick={setPicked} />)}
+              <CustomRow q={q} onPick={setPicked} />
+              {offResults.length > 0 && (
+                <div className="px-2 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Open Food Facts</div>
+              )}
+              {offResults.map((f, i) => <FoodRow key={'off'+i} f={f} onPick={setPicked} />)}
+            </div>
+          </>
+        ) : (
+          <div className="p-5 space-y-4">
+            <button onClick={() => setPicked(null)} className="text-xs text-muted-foreground inline-flex items-center gap-1"><X className="h-3 w-3" /> change food</button>
+            <div>
+              <div className="font-semibold">{picked.name}</div>
+              {picked.brand && <div className="text-xs text-muted-foreground">{picked.brand}</div>}
+              <div className="text-xs text-muted-foreground mt-1">per {picked.serving_label}: {Math.round(picked.calories)} kcal · P{Math.round(picked.protein)} C{Math.round(picked.carbs)} F{Math.round(picked.fat)}</div>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Servings</label>
+              <Input inputMode="decimal" value={servings} onChange={e => setServings(e.target.value)} className="h-12 text-lg text-center font-semibold" />
+            </div>
+            <div className="bg-secondary rounded-xl p-3 text-sm tabular-nums text-center">
+              <b className="text-lg">{Math.round(picked.calories * (Number(servings) || 0))}</b> kcal · P{Math.round(picked.protein * (Number(servings) || 0))} C{Math.round(picked.carbs * (Number(servings) || 0))} F{Math.round(picked.fat * (Number(servings) || 0))}
+            </div>
+            <Input placeholder="Notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} />
+            <Button onClick={() => add.mutate()} disabled={add.isPending} className="w-full h-12">
+              {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Add
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FoodRow({ f, onPick }: { f: FoodItem; onPick: (f: FoodItem) => void }) {
+  return (
+    <button onClick={() => onPick(f)} className="w-full text-left p-3 rounded-xl hover:bg-secondary transition flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <div className="font-medium truncate text-sm">{f.name}</div>
+        <div className="text-[11px] text-muted-foreground truncate">
+          {f.brand ? `${f.brand} · ` : ''}{f.serving_label}
+        </div>
+      </div>
+      <div className="text-right shrink-0">
+        <div className="text-sm font-semibold tabular-nums">{Math.round(f.calories)}</div>
+        <div className="text-[10px] text-muted-foreground tabular-nums">P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}</div>
+      </div>
+    </button>
+  );
+}
+
+function CustomRow({ q, onPick }: { q: string; onPick: (f: FoodItem) => void }) {
+  const [show, setShow] = useState(false);
+  const [name, setName] = useState('');
+  const [cals, setCals] = useState(''); const [p, setP] = useState(''); const [c, setC] = useState(''); const [f, setF] = useState('');
+
+  useEffect(() => { setName(q); }, [q]);
+
+  if (!show) return (
+    <button onClick={() => setShow(true)} className="w-full text-left p-3 rounded-xl hover:bg-secondary text-sm text-accent-foreground bg-accent/30 inline-flex items-center gap-2">
+      <Plus className="h-4 w-4" /> Quick add custom food
+    </button>
+  );
+
+  return (
+    <div className={cn("p-3 rounded-xl bg-secondary space-y-2")}>
+      <Input placeholder="Food name" value={name} onChange={e => setName(e.target.value)} className="h-9" />
+      <div className="grid grid-cols-4 gap-2">
+        <Input inputMode="decimal" placeholder="kcal" value={cals} onChange={e => setCals(e.target.value)} className="h-9" />
+        <Input inputMode="decimal" placeholder="P" value={p} onChange={e => setP(e.target.value)} className="h-9" />
+        <Input inputMode="decimal" placeholder="C" value={c} onChange={e => setC(e.target.value)} className="h-9" />
+        <Input inputMode="decimal" placeholder="F" value={f} onChange={e => setF(e.target.value)} className="h-9" />
+      </div>
+      <Button size="sm" className="w-full" onClick={() => {
+        if (!name || !cals) return;
+        onPick({ name, serving_label: '1 serving', calories: +cals, protein: +p || 0, carbs: +c || 0, fat: +f || 0, source: 'custom' });
+      }}>Use this</Button>
+    </div>
+  );
+}
