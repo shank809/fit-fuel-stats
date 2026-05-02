@@ -14,7 +14,301 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      bodyweight_log: {
+        Row: {
+          id: string
+          log_date: string
+          user_id: string
+          weight_kg: number
+        }
+        Insert: {
+          id?: string
+          log_date?: string
+          user_id: string
+          weight_kg: number
+        }
+        Update: {
+          id?: string
+          log_date?: string
+          user_id?: string
+          weight_kg?: number
+        }
+        Relationships: []
+      }
+      food_log: {
+        Row: {
+          calories: number
+          carbs: number
+          fat: number
+          food_id: string | null
+          id: string
+          log_date: string
+          logged_at: string
+          meal: string
+          name: string
+          notes: string | null
+          protein: number
+          servings: number
+          user_id: string
+        }
+        Insert: {
+          calories: number
+          carbs?: number
+          fat?: number
+          food_id?: string | null
+          id?: string
+          log_date?: string
+          logged_at?: string
+          meal: string
+          name: string
+          notes?: string | null
+          protein?: number
+          servings?: number
+          user_id: string
+        }
+        Update: {
+          calories?: number
+          carbs?: number
+          fat?: number
+          food_id?: string | null
+          id?: string
+          log_date?: string
+          logged_at?: string
+          meal?: string
+          name?: string
+          notes?: string | null
+          protein?: number
+          servings?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_log_food_id_fkey"
+            columns: ["food_id"]
+            isOneToOne: false
+            referencedRelation: "foods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      foods: {
+        Row: {
+          brand: string | null
+          calories: number
+          carbs: number
+          created_at: string
+          external_id: string | null
+          fat: number
+          id: string
+          name: string
+          protein: number
+          region: string | null
+          serving_grams: number | null
+          serving_label: string
+          source: string | null
+          user_id: string | null
+        }
+        Insert: {
+          brand?: string | null
+          calories: number
+          carbs?: number
+          created_at?: string
+          external_id?: string | null
+          fat?: number
+          id?: string
+          name: string
+          protein?: number
+          region?: string | null
+          serving_grams?: number | null
+          serving_label?: string
+          source?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          brand?: string | null
+          calories?: number
+          carbs?: number
+          created_at?: string
+          external_id?: string | null
+          fat?: number
+          id?: string
+          name?: string
+          protein?: number
+          region?: string | null
+          serving_grams?: number | null
+          serving_label?: string
+          source?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          activity_level: string | null
+          age: number | null
+          auto_targets: boolean | null
+          calorie_target: number | null
+          carbs_target: number | null
+          created_at: string
+          display_name: string | null
+          email: string | null
+          fat_target: number | null
+          goal: string | null
+          height_cm: number | null
+          id: string
+          protein_target: number | null
+          rest_calorie_target: number | null
+          rest_carbs_target: number | null
+          rest_fat_target: number | null
+          rest_protein_target: number | null
+          sex: string | null
+          step_goal: number | null
+          updated_at: string
+          weight_kg: number | null
+        }
+        Insert: {
+          activity_level?: string | null
+          age?: number | null
+          auto_targets?: boolean | null
+          calorie_target?: number | null
+          carbs_target?: number | null
+          created_at?: string
+          display_name?: string | null
+          email?: string | null
+          fat_target?: number | null
+          goal?: string | null
+          height_cm?: number | null
+          id: string
+          protein_target?: number | null
+          rest_calorie_target?: number | null
+          rest_carbs_target?: number | null
+          rest_fat_target?: number | null
+          rest_protein_target?: number | null
+          sex?: string | null
+          step_goal?: number | null
+          updated_at?: string
+          weight_kg?: number | null
+        }
+        Update: {
+          activity_level?: string | null
+          age?: number | null
+          auto_targets?: boolean | null
+          calorie_target?: number | null
+          carbs_target?: number | null
+          created_at?: string
+          display_name?: string | null
+          email?: string | null
+          fat_target?: number | null
+          goal?: string | null
+          height_cm?: number | null
+          id?: string
+          protein_target?: number | null
+          rest_calorie_target?: number | null
+          rest_carbs_target?: number | null
+          rest_fat_target?: number | null
+          rest_protein_target?: number | null
+          sex?: string | null
+          step_goal?: number | null
+          updated_at?: string
+          weight_kg?: number | null
+        }
+        Relationships: []
+      }
+      steps_log: {
+        Row: {
+          id: string
+          log_date: string
+          steps: number
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          log_date?: string
+          steps?: number
+          user_id: string
+        }
+        Update: {
+          id?: string
+          log_date?: string
+          steps?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      workout_sets: {
+        Row: {
+          duration_sec: number | null
+          exercise: string
+          id: string
+          notes: string | null
+          reps: number | null
+          set_number: number
+          user_id: string
+          weight_kg: number | null
+          workout_id: string
+        }
+        Insert: {
+          duration_sec?: number | null
+          exercise: string
+          id?: string
+          notes?: string | null
+          reps?: number | null
+          set_number?: number
+          user_id: string
+          weight_kg?: number | null
+          workout_id: string
+        }
+        Update: {
+          duration_sec?: number | null
+          exercise?: string
+          id?: string
+          notes?: string | null
+          reps?: number | null
+          set_number?: number
+          user_id?: string
+          weight_kg?: number | null
+          workout_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workout_sets_workout_id_fkey"
+            columns: ["workout_id"]
+            isOneToOne: false
+            referencedRelation: "workouts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workouts: {
+        Row: {
+          created_at: string
+          duration_min: number | null
+          id: string
+          log_date: string
+          name: string | null
+          notes: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          duration_min?: number | null
+          id?: string
+          log_date?: string
+          name?: string | null
+          notes?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          duration_min?: number | null
+          id?: string
+          log_date?: string
+          name?: string | null
+          notes?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
