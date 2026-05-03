@@ -9,9 +9,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { todayISO } from '@/lib/macros';
+import { todayISO, resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup } from '@/lib/macros';
+import { useExerciseTags, useTagExercise } from '@/hooks/useExerciseTags';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Plus, Trash2, Loader2, ClipboardPaste } from 'lucide-react';
+import { Plus, Trash2, Loader2, ClipboardPaste, Tag } from 'lucide-react';
 
 interface ExerciseDraft {
   exercise: string;
@@ -28,6 +30,8 @@ export default function NewWorkout() {
   const [notes, setNotes] = useState('');
   const [exs, setExs] = useState<ExerciseDraft[]>([{ exercise: '', sets: [{ reps: '', weight: '' }] }]);
   const [pasted, setPasted] = useState('');
+  const { data: tags = {} } = useExerciseTags();
+  const tagMutation = useTagExercise();
 
   const save = useMutation({
     mutationFn: async () => {
@@ -140,6 +144,20 @@ export default function NewWorkout() {
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
+            {ex.exercise.trim() && resolveMuscleGroup(ex.exercise, tags) === null && (
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-secondary text-xs">
+                <Tag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <span className="text-muted-foreground shrink-0">Muscle group?</span>
+                <Select onValueChange={(v) => tagMutation.mutate({ name: ex.exercise, group: v as MuscleGroup })}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Pick one" /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(MUSCLE_LABEL).map(([k, l]) => (
+                      <SelectItem key={k} value={k}>{l}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-1.5">
               {ex.sets.map((s, si) => (
                 <div key={si} className="grid grid-cols-[28px_1fr_1fr_1fr_auto] gap-2 items-center text-sm">

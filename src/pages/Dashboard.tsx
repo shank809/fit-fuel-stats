@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
+import { useMemo } from 'react';
 import PageHeader from '@/components/PageHeader';
 import CalorieRing from '@/components/CalorieRing';
 import MacroBar from '@/components/MacroBar';
 import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
 import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/useDailyData';
-import { Utensils, Dumbbell, Footprints, Plus, Sparkles, Moon } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { todayISO } from '@/lib/macros';
+import { useExerciseTags } from '@/hooks/useExerciseTags';
+import { Utensils, Dumbbell, Footprints, Plus, Sparkles, Activity, Info } from 'lucide-react';
+import { todayISO, computeDynamicTargets, type WorkoutSetLike } from '@/lib/macros';
 
 function formatDate() {
   return new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
@@ -18,14 +19,33 @@ export default function Dashboard() {
   const { data: foods = [] } = useFoodLog(today);
   const { data: steps } = useStepsToday(today);
   const { data: workouts = [] } = useWorkoutsToday(today);
+  const { data: tags = {} } = useExerciseTags();
 
-  const isTrainingDay = workouts.length > 0;
-  const targets = getEffectiveTargets(profile, isTrainingDay);
-  const totals = sumMacros(foods as any);
   const stepCount = steps?.steps ?? 0;
   const stepGoal = profile?.step_goal ?? 10000;
   const stepPct = Math.min(100, (stepCount / stepGoal) * 100);
 
+  const allSets = useMemo<WorkoutSetLike[]>(() => {
+    const out: WorkoutSetLike[] = [];
+    for (const w of workouts as any[]) {
+      for (const s of (w.workout_sets ?? [])) {
+        out.push({ exercise: s.exercise, reps: s.reps, weight_kg: s.weight_kg });
+      }
+    }
+    return out;
+  }, [workouts]);
+
+  // Dynamic when auto_targets (default). Manual override path keeps legacy behavior.
+  const useDynamic = profile?.auto_targets !== false;
+  const breakdown = useMemo(
+    () => (profile ? computeDynamicTargets(profile, stepCount, allSets, tags) : null),
+    [profile, stepCount, allSets, tags]
+  );
+  const targets = useDynamic && breakdown
+    ? breakdown.targets
+    : getEffectiveTargets(profile, workouts.length > 0);
+
+  const totals = sumMacros(foods as any);
   const needsSetup = !profile?.weight_kg || !profile?.height_cm || !profile?.age;
 
   return (
@@ -47,12 +67,12 @@ export default function Dashboard() {
       <section className="bg-card border border-border rounded-3xl p-6 shadow-card">
         <div className="flex items-center justify-between mb-1">
           <div className="text-sm font-medium text-muted-foreground">Calories</div>
-          <div className={cn(
-            'text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1',
-            isTrainingDay ? 'bg-accent text-accent-foreground' : 'bg-secondary text-muted-foreground'
-          )}>
-            {isTrainingDay ? <><Dumbbell className="h-3 w-3" /> Training day</> : <><Moon className="h-3 w-3" /> Rest day</>}
-          </div>
+          {breakdown && useDynamic && (
+            <div className="text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1 bg-accent text-accent-foreground">
+              <Activity className="h-3 w-3" />
+              {breakdown.isFallback ? 'Estimated' : 'Live'}
+            </div>
+          )}
         </div>
         <div className="flex justify-center my-4">
           <CalorieRing consumed={totals.calories} target={targets.calories} />
@@ -63,6 +83,61 @@ export default function Dashboard() {
           <MacroBar label="Fat" consumed={totals.fat} target={targets.fat} color="fat" />
         </div>
       </section>
+
+      {breakdown && useDynamic && (
+        <section className="mt-4 bg-card border border-border rounded-2xl p-5 shadow-card">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-semibold flex items-center gap-1.5">
+              <Info className="h-3.5 w-3.5 text-muted-foreground" /> How today's target is calculated
+            </h2>
+          </div>
+          <dl className="text-sm space-y-1.5">
+            <Row label="BMR (resting)" value={`${breakdown.bmr} kcal`} sub="Mifflin-St Jeor" />
+            {breakdown.isFallback ? (
+              <Row
+                label="Activity (fallback)"
+                value={`${breakdown.tdee - breakdown.bmr} kcal`}
+                sub={`No steps or workouts logged — using ${profile?.activity_level ?? 'moderate'} multiplier`}
+              />
+            ) : (
+              <>
+                <Row
+                  label="Steps burn"
+                  value={`+${breakdown.stepsKcal} kcal`}
+                  sub={`${breakdown.steps.toLocaleString()} steps × 0.04 × weight/70`}
+                />
+                <Row
+                  label="Workout burn"
+                  value={`+${breakdown.workoutKcal} kcal`}
+                  sub={
+                    breakdown.exerciseCount
+                      ? `${breakdown.exerciseCount} exercise${breakdown.exerciseCount !== 1 ? 's' : ''}, ${breakdown.totalVolume.toLocaleString()}kg volume`
+                      : 'No workout logged'
+                  }
+                />
+                <Row label="EPOC afterburn" value={`+${breakdown.epocKcal} kcal`} sub="Post-exercise metabolism boost" />
+              </>
+            )}
+            <div className="border-t border-border my-1" />
+            <Row label="TDEE" value={`${breakdown.tdee} kcal`} bold />
+            <Row
+              label="Goal adjustment"
+              value={`${breakdown.goalAdjustment >= 0 ? '+' : ''}${breakdown.goalAdjustment} kcal`}
+              sub={breakdown.goal === 'cut' ? 'Fat loss' : breakdown.goal === 'bulk' ? 'Muscle building' : 'Maintain'}
+            />
+            <div className="border-t border-border my-1" />
+            <Row label="Daily target" value={`${breakdown.targets.calories} kcal`} bold accent />
+            <div className="text-xs text-muted-foreground tabular-nums pt-1">
+              Protein {breakdown.targets.protein}g · Carbs {breakdown.targets.carbs}g · Fat {breakdown.targets.fat}g
+            </div>
+            {breakdown.unmatched.length > 0 && (
+              <div className="mt-3 text-xs p-2.5 rounded-lg bg-secondary text-muted-foreground">
+                Tag muscle groups for: <b className="text-foreground">{breakdown.unmatched.join(', ')}</b> in the workout to refine the estimate.
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
 
       <div className="grid grid-cols-2 gap-3 mt-4">
         <Link to="/steps" className="bg-card border border-border rounded-2xl p-4 shadow-card hover:shadow-elevated transition-shadow">
@@ -115,6 +190,18 @@ export default function Dashboard() {
       )}
 
       <div className="h-8" />
+    </div>
+  );
+}
+
+function Row({ label, value, sub, bold, accent }: { label: string; value: string; sub?: string; bold?: boolean; accent?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <div className={`${bold ? 'font-semibold' : ''} ${accent ? 'text-accent-foreground' : ''}`}>{label}</div>
+        {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
+      </div>
+      <div className={`tabular-nums shrink-0 ${bold ? 'font-bold' : 'font-medium'}`}>{value}</div>
     </div>
   );
 }
