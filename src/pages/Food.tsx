@@ -13,8 +13,8 @@ import { useFoodLog, sumMacros } from '@/hooks/useDailyData';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
-type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
-const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
+type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks' | 'manual';
+const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snacks', 'manual'];
 
 interface FoodItem {
   id?: string;
