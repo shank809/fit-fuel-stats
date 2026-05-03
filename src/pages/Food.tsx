@@ -29,20 +29,62 @@ interface FoodItem {
   external_id?: string;
 }
 
+function last7Days(): string[] {
+  const out: string[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
+function dayLabel(iso: string) {
+  const d = new Date(iso + 'T00:00:00');
+  const today = todayISO();
+  const yest = new Date(); yest.setDate(yest.getDate() - 1);
+  if (iso === today) return 'Today';
+  if (iso === yest.toISOString().slice(0, 10)) return 'Yest';
+  return d.toLocaleDateString(undefined, { weekday: 'short' });
+}
+
 export default function Food() {
   const [meal, setMeal] = useState<Meal>(currentMealGuess());
-  const { data: foods = [] } = useFoodLog();
+  const [date, setDate] = useState<string>(todayISO());
+  const { data: foods = [] } = useFoodLog(date);
   const totals = sumMacros(foods as any);
-  const today = todayISO();
+  const days = last7Days();
 
   return (
     <div className="px-5 pb-8">
-      <PageHeader title="Food" subtitle={today} right={
+      <PageHeader title="Food" subtitle={date === todayISO() ? 'today' : new Date(date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} right={
         <div className="text-right">
           <div className="text-lg font-bold tabular-nums">{Math.round(totals.calories)}</div>
-          <div className="text-[10px] text-muted-foreground uppercase tracking-wider">kcal today</div>
+          <div className="text-[10px] text-muted-foreground uppercase tracking-wider">kcal</div>
         </div>
       } />
+
+      <div className="grid grid-cols-7 gap-1.5 mb-4">
+        {days.map(d => {
+          const active = d === date;
+          const dayNum = new Date(d + 'T00:00:00').getDate();
+          return (
+            <button
+              key={d}
+              onClick={() => setDate(d)}
+              className={cn(
+                'flex flex-col items-center justify-center py-2 rounded-xl border text-xs transition',
+                active
+                  ? 'bg-foreground text-background border-foreground font-semibold'
+                  : 'bg-card border-border text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <span className="text-[10px] uppercase tracking-wider">{dayLabel(d)}</span>
+              <span className="text-base tabular-nums font-bold">{dayNum}</span>
+            </button>
+          );
+        })}
+      </div>
 
       <Tabs value={meal} onValueChange={v => setMeal(v as Meal)}>
         <TabsList className="grid grid-cols-5 w-full bg-secondary rounded-xl h-11">
@@ -56,9 +98,9 @@ export default function Food() {
         {MEALS.map(m => (
           <TabsContent key={m} value={m} className="mt-4 space-y-3">
             {m === 'manual' ? (
-              <ManualEntrySection entries={(foods as any[]).filter(f => f.meal === 'manual')} />
+              <ManualEntrySection date={date} entries={(foods as any[]).filter(f => f.meal === 'manual')} />
             ) : (
-              <MealSection meal={m} entries={(foods as any[]).filter(f => f.meal === m)} />
+              <MealSection meal={m} date={date} entries={(foods as any[]).filter(f => f.meal === m)} />
             )}
           </TabsContent>
         ))}
