@@ -9,9 +9,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { todayISO } from '@/lib/macros';
+import { todayISO, resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup } from '@/lib/macros';
+import { useExerciseTags, useTagExercise } from '@/hooks/useExerciseTags';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Plus, Trash2, Loader2, ClipboardPaste } from 'lucide-react';
+import { Plus, Trash2, Loader2, ClipboardPaste, Tag } from 'lucide-react';
 
 interface ExerciseDraft {
   exercise: string;
