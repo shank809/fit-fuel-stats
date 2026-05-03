@@ -1,8 +1,13 @@
-// Macro & calorie calculation utilities (Mifflin-St Jeor)
+// Macro & calorie calculation utilities
+// BMR via Mifflin-St Jeor. TDEE is dynamic from logged steps + workouts.
+// Activity multiplier is kept ONLY as a fallback for days with no logged data.
 
 export type Sex = 'male' | 'female' | 'other';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 export type Goal = 'cut' | 'maintain' | 'bulk';
+export type MuscleGroup =
+  | 'legs' | 'back' | 'chest' | 'shoulders'
+  | 'biceps' | 'triceps' | 'core' | 'full_body' | 'general';
 
 export const ACTIVITY_MULTIPLIER: Record<ActivityLevel, number> = {
   sedentary: 1.2,
@@ -20,6 +25,31 @@ export const ACTIVITY_LABEL: Record<ActivityLevel, string> = {
   very_active: 'Very active (2x/day)',
 };
 
+// MET values from 2024 Compendium of Physical Activities
+export const MUSCLE_MET: Record<MuscleGroup, number> = {
+  legs: 5.0,
+  back: 4.5,
+  chest: 3.8,
+  shoulders: 3.5,
+  biceps: 3.0,
+  triceps: 3.0,
+  core: 3.0,
+  full_body: 6.0,
+  general: 3.5, // default for unmatched
+};
+
+export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
+  legs: 'Legs',
+  back: 'Back',
+  chest: 'Chest',
+  shoulders: 'Shoulders',
+  biceps: 'Biceps',
+  triceps: 'Triceps',
+  core: 'Core',
+  full_body: 'Full body / Cardio',
+  general: 'General resistance',
+};
+
 export interface ProfileLike {
   sex?: Sex | null;
   age?: number | null;
@@ -29,18 +59,121 @@ export interface ProfileLike {
   goal?: string | null;
 }
 
+// ---------- BMR / fallback TDEE ----------
+
 export function bmr({ sex, age, height_cm, weight_kg }: ProfileLike): number {
   if (!age || !height_cm || !weight_kg) return 0;
-  // Mifflin-St Jeor
   const base = 10 * weight_kg + 6.25 * height_cm - 5 * age;
   if (sex === 'female') return Math.round(base - 161);
-  return Math.round(base + 5); // male / other default to male formula
+  return Math.round(base + 5);
 }
 
-export function tdee(p: ProfileLike): number {
+export function fallbackTDEE(p: ProfileLike): number {
   const lvl = (p.activity_level as ActivityLevel) || 'moderate';
   return Math.round(bmr(p) * (ACTIVITY_MULTIPLIER[lvl] ?? 1.55));
 }
+
+// ---------- Steps ----------
+
+export function stepsCalories(steps: number, weight_kg: number): number {
+  if (!steps || !weight_kg) return 0;
+  return Math.round(steps * 0.04 * (weight_kg / 70));
+}
+
+// ---------- Workout muscle-group resolver ----------
+
+const KEYWORD_RULES: Array<{ re: RegExp; group: MuscleGroup }> = [
+  { re: /(squat|leg press|lunge|romanian|rdl|leg curl|leg extension|calf|hip thrust|glute)/i, group: 'legs' },
+  { re: /(deadlift|pull[\s-]?up|chin[\s-]?up|row|lat\s|pulldown|pull[\s-]?down|back ext)/i, group: 'back' },
+  { re: /(bench|chest|fly|flye|push[\s-]?up|dip)/i, group: 'chest' },
+  { re: /(shoulder|overhead press|ohp|arnold|lateral raise|front raise|rear delt)/i, group: 'shoulders' },
+  { re: /(curl)/i, group: 'biceps' },
+  { re: /(tricep|pushdown|push[\s-]?down|skull|tricep extension)/i, group: 'triceps' },
+  { re: /(plank|crunch|sit[\s-]?up|\bab(s|\b)|russian twist|leg raise)/i, group: 'core' },
+  { re: /(burpee|thruster|clean|snatch|run|cycle|row erg|cardio)/i, group: 'full_body' },
+];
+
+export function resolveMuscleGroup(
+  exerciseName: string,
+  customTags: Record<string, MuscleGroup> = {}
+): MuscleGroup | null {
+  if (!exerciseName) return null;
+  const key = exerciseName.trim().toLowerCase();
+  if (customTags[key]) return customTags[key];
+  for (const r of KEYWORD_RULES) if (r.re.test(exerciseName)) return r.group;
+  return null; // unmatched — caller may prompt user
+}
+
+// ---------- Workout calories ----------
+
+export interface WorkoutSetLike {
+  exercise: string;
+  reps?: number | null;
+  weight_kg?: number | null;
+}
+
+export interface WorkoutCalcResult {
+  workoutCalories: number;
+  epoc: number;
+  total: number;
+  totalVolume: number;
+  exerciseCount: number;
+  unmatched: string[]; // distinct names with no group
+}
+
+export function workoutCalories(
+  sets: WorkoutSetLike[],
+  weight_kg: number,
+  customTags: Record<string, MuscleGroup> = {}
+): WorkoutCalcResult {
+  if (!sets?.length || !weight_kg) {
+    return { workoutCalories: 0, epoc: 0, total: 0, totalVolume: 0, exerciseCount: 0, unmatched: [] };
+  }
+
+  // Group sets by exercise
+  const byEx = new Map<string, WorkoutSetLike[]>();
+  for (const s of sets) {
+    const k = (s.exercise || '').trim();
+    if (!k) continue;
+    if (!byEx.has(k)) byEx.set(k, []);
+    byEx.get(k)!.push(s);
+  }
+
+  let cals = 0;
+  let totalVolume = 0;
+  const unmatched: string[] = [];
+
+  byEx.forEach((exSets, name) => {
+    const numSets = exSets.length;
+    const durationMin = numSets * 3;
+    const group = resolveMuscleGroup(name, customTags);
+    if (group === null) unmatched.push(name);
+    const met = MUSCLE_MET[group ?? 'general'];
+    cals += met * weight_kg * (durationMin / 60);
+    for (const s of exSets) {
+      const w = Number(s.weight_kg) || 0;
+      const r = Number(s.reps) || 0;
+      totalVolume += w * r;
+    }
+  });
+
+  const workoutCals = Math.round(cals);
+  let epocPct = 0.05;
+  if (totalVolume >= 3000) epocPct = 0.09;
+  else if (totalVolume >= 1500) epocPct = 0.07;
+  const epoc = Math.round(workoutCals * epocPct);
+
+  return {
+    workoutCalories: workoutCals,
+    epoc,
+    total: workoutCals + epoc,
+    totalVolume: Math.round(totalVolume),
+    exerciseCount: byEx.size,
+    unmatched,
+  };
+}
+
+// ---------- Targets ----------
 
 export interface MacroTargets {
   calories: number;
@@ -49,33 +182,99 @@ export interface MacroTargets {
   fat: number;
 }
 
+export interface DynamicBreakdown {
+  bmr: number;
+  stepsKcal: number;
+  steps: number;
+  workoutKcal: number;
+  epocKcal: number;
+  workoutTotal: number;
+  exerciseCount: number;
+  totalVolume: number;
+  tdee: number;
+  goalAdjustment: number;
+  goal: Goal;
+  isFallback: boolean;
+  targets: MacroTargets;
+  unmatched: string[];
+}
+
+export function goalAdjustment(goal: Goal | string | null | undefined): number {
+  if (goal === 'cut') return -400;
+  if (goal === 'bulk') return 250;
+  return 0;
+}
+
+function macroSplit(calories: number, weight_kg: number, goal: Goal): MacroTargets {
+  const proteinPerKg = goal === 'bulk' ? 2.0 : goal === 'cut' ? 2.4 : 1.8;
+  const protein = Math.round(weight_kg * proteinPerKg);
+  const fat = Math.round(weight_kg * 1.0);
+  const carbs = Math.max(0, Math.round((calories - protein * 4 - fat * 9) / 4));
+  return { calories, protein, carbs, fat };
+}
+
 /**
- * Compute training-day and rest-day targets.
- * - Training day: TDEE adjusted for goal
- * - Rest day: ~ -10% calories (less carbs), keep protein high for recovery
+ * Fully dynamic calorie target.
+ * - If steps > 0 OR workouts logged → BMR + stepsKcal + workoutKcal + EPOC + goal
+ * - Otherwise → BMR × activity multiplier + goal (fallback)
  */
-export function computeTargets(p: ProfileLike): { training: MacroTargets; rest: MacroTargets } {
-  const t = tdee(p);
-  const goal = (p.goal as Goal) || 'maintain';
-  const goalAdj = goal === 'cut' ? -400 : goal === 'bulk' ? 300 : 0;
-  const trainingCals = Math.max(1200, t + goalAdj);
-  const restCals = Math.max(1100, Math.round(trainingCals * 0.9));
+export function computeDynamicTargets(
+  profile: ProfileLike,
+  steps: number,
+  sets: WorkoutSetLike[],
+  customTags: Record<string, MuscleGroup> = {}
+): DynamicBreakdown {
+  const weight = profile.weight_kg || 70;
+  const goal = ((profile.goal as Goal) || 'maintain') as Goal;
+  const adj = goalAdjustment(goal);
+  const baseBmr = bmr(profile);
 
-  const weight = p.weight_kg || 70;
-  const protein = Math.round(weight * 1.8); // g
-  const proteinCals = protein * 4;
+  const sKcal = stepsCalories(steps || 0, weight);
+  const w = workoutCalories(sets || [], weight, customTags);
 
-  const fatTrainPct = 0.27;
-  const fatRestPct = 0.32;
-  const fatTrain = Math.round((trainingCals * fatTrainPct) / 9);
-  const fatRest = Math.round((restCals * fatRestPct) / 9);
+  const hasLoggedActivity = (steps || 0) > 0 || (sets?.length || 0) > 0;
 
-  const carbsTrain = Math.max(0, Math.round((trainingCals - proteinCals - fatTrain * 9) / 4));
-  const carbsRest = Math.max(0, Math.round((restCals - proteinCals - fatRest * 9) / 4));
+  let tdee: number;
+  let isFallback = false;
+  if (hasLoggedActivity) {
+    tdee = baseBmr + sKcal + w.total;
+  } else {
+    tdee = fallbackTDEE(profile);
+    isFallback = true;
+  }
+
+  const targetCals = Math.max(1100, tdee + adj);
+  const targets = macroSplit(targetCals, weight, goal);
 
   return {
-    training: { calories: trainingCals, protein, carbs: carbsTrain, fat: fatTrain },
-    rest: { calories: restCals, protein, carbs: carbsRest, fat: fatRest },
+    bmr: baseBmr,
+    stepsKcal: sKcal,
+    steps: steps || 0,
+    workoutKcal: w.workoutCalories,
+    epocKcal: w.epoc,
+    workoutTotal: w.total,
+    exerciseCount: w.exerciseCount,
+    totalVolume: w.totalVolume,
+    tdee,
+    goalAdjustment: adj,
+    goal,
+    isFallback,
+    targets,
+    unmatched: w.unmatched,
+  };
+}
+
+// Legacy: kept so existing settings preview still works (training vs rest).
+// Training-day = fallback TDEE + goal; Rest = BMR + goal.
+export function computeTargets(p: ProfileLike): { training: MacroTargets; rest: MacroTargets } {
+  const goal = ((p.goal as Goal) || 'maintain') as Goal;
+  const weight = p.weight_kg || 70;
+  const adj = goalAdjustment(goal);
+  const trainCals = Math.max(1200, fallbackTDEE(p) + adj);
+  const restCals = Math.max(1100, bmr(p) + adj);
+  return {
+    training: macroSplit(trainCals, weight, goal),
+    rest: macroSplit(restCals, weight, goal),
   };
 }
 
