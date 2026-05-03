@@ -368,7 +368,7 @@ function ManualEntrySection({ date, entries }: { date: string; entries: any[] })
       if (!computed) throw new Error('Enter at least one macro');
       const { error } = await supabase.from('food_log').insert({
         user_id: user!.id,
-        log_date: todayISO(),
+        log_date: date,
         meal: 'manual',
         name: name || 'Manual entry',
         servings: 1,
