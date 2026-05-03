@@ -117,7 +117,7 @@ function currentMealGuess(): Meal {
   return 'snacks';
 }
 
-function MealSection({ meal, entries }: { meal: Meal; entries: any[] }) {
+function MealSection({ meal, date, entries }: { meal: Meal; date: string; entries: any[] }) {
   const totals = sumMacros(entries);
   const { user } = useAuth();
   const qc = useQueryClient();
