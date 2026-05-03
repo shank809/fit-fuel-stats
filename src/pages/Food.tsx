@@ -13,8 +13,8 @@ import { useFoodLog, sumMacros } from '@/hooks/useDailyData';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
-type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
-const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
+type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks' | 'manual';
+const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snacks', 'manual'];
 
 interface FoodItem {
   id?: string;
@@ -45,9 +45,9 @@ export default function Food() {
       } />
 
       <Tabs value={meal} onValueChange={v => setMeal(v as Meal)}>
-        <TabsList className="grid grid-cols-4 w-full bg-secondary rounded-xl h-11">
+        <TabsList className="grid grid-cols-5 w-full bg-secondary rounded-xl h-11">
           {MEALS.map(m => (
-            <TabsTrigger key={m} value={m} className="capitalize text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm rounded-lg">
+            <TabsTrigger key={m} value={m} className="capitalize text-[11px] data-[state=active]:bg-card data-[state=active]:shadow-sm rounded-lg">
               {m}
             </TabsTrigger>
           ))}
@@ -55,7 +55,11 @@ export default function Food() {
 
         {MEALS.map(m => (
           <TabsContent key={m} value={m} className="mt-4 space-y-3">
-            <MealSection meal={m} entries={(foods as any[]).filter(f => f.meal === m)} />
+            {m === 'manual' ? (
+              <ManualEntrySection entries={(foods as any[]).filter(f => f.meal === 'manual')} />
+            ) : (
+              <MealSection meal={m} entries={(foods as any[]).filter(f => f.meal === m)} />
+            )}
           </TabsContent>
         ))}
       </Tabs>
@@ -303,5 +307,104 @@ function CustomRow({ q, onPick }: { q: string; onPick: (f: FoodItem) => void }) 
         onPick({ name, serving_label: '1 serving', calories: +cals, protein: +p || 0, carbs: +c || 0, fat: +f || 0, source: 'custom' });
       }}>Use this</Button>
     </div>
+  );
+}
+
+function ManualEntrySection({ entries }: { entries: any[] }) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const [name, setName] = useState('');
+  const [cals, setCals] = useState('');
+  const [p, setP] = useState('');
+  const [c, setC] = useState('');
+  const [f, setF] = useState('');
+  const totals = sumMacros(entries);
+
+  const add = useMutation({
+    mutationFn: async () => {
+      if (!cals) throw new Error('Calories required');
+      const { error } = await supabase.from('food_log').insert({
+        user_id: user!.id,
+        log_date: todayISO(),
+        meal: 'manual',
+        name: name || 'Manual entry',
+        servings: 1,
+        calories: +cals,
+        protein: +p || 0,
+        carbs: +c || 0,
+        fat: +f || 0,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Logged');
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      setName(''); setCals(''); setP(''); setC(''); setF('');
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const del = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('food_log').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      toast.success('Removed');
+    },
+  });
+
+  return (
+    <>
+      <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
+        <div className="text-sm font-semibold">Quick macro entry</div>
+        <Input placeholder="Label (optional)" value={name} onChange={e => setName(e.target.value)} className="h-10" />
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Calories</label>
+            <Input inputMode="decimal" placeholder="0" value={cals} onChange={e => setCals(e.target.value)} className="h-11 text-base tabular-nums" />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Protein (g)</label>
+            <Input inputMode="decimal" placeholder="0" value={p} onChange={e => setP(e.target.value)} className="h-11 text-base tabular-nums" />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Carbs (g)</label>
+            <Input inputMode="decimal" placeholder="0" value={c} onChange={e => setC(e.target.value)} className="h-11 text-base tabular-nums" />
+          </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Fat (g)</label>
+            <Input inputMode="decimal" placeholder="0" value={f} onChange={e => setF(e.target.value)} className="h-11 text-base tabular-nums" />
+          </div>
+        </div>
+        <Button onClick={() => add.mutate()} disabled={add.isPending || !cals} className="w-full h-12 rounded-xl text-base font-semibold">
+          {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Log entry
+        </Button>
+      </div>
+
+      {entries.length === 0 ? (
+        <div className="text-center py-6 text-muted-foreground text-sm">No manual entries yet.</div>
+      ) : (
+        <div className="space-y-2">
+          {entries.map(e => (
+            <div key={e.id} className="bg-card border border-border rounded-xl p-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-medium truncate">{e.name}</div>
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  {Math.round(e.calories)} kcal · P{Math.round(e.protein)} C{Math.round(e.carbs)} F{Math.round(e.fat)}
+                </div>
+              </div>
+              <button onClick={() => del.mutate(e.id)} className="p-2 text-muted-foreground hover:text-danger">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+          <div className="text-right text-xs text-muted-foreground pt-2 tabular-nums">
+            Manual total: <b className="text-foreground">{Math.round(totals.calories)}</b> kcal · P{Math.round(totals.protein)} C{Math.round(totals.carbs)} F{Math.round(totals.fat)}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
