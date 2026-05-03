@@ -135,7 +135,7 @@ function MealSection({ meal, date, entries }: { meal: Meal; date: string; entrie
 
   return (
     <>
-      <AddFoodDialog meal={meal} />
+      <AddFoodDialog meal={meal} date={date} />
 
       {entries.length === 0 ? (
         <div className="text-center py-10 text-muted-foreground text-sm">No {meal} logged yet.</div>
