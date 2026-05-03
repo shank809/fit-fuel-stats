@@ -144,6 +144,20 @@ export default function NewWorkout() {
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
+            {ex.exercise.trim() && resolveMuscleGroup(ex.exercise, tags) === null && (
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-secondary text-xs">
+                <Tag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <span className="text-muted-foreground shrink-0">Muscle group?</span>
+                <Select onValueChange={(v) => tagMutation.mutate({ name: ex.exercise, group: v as MuscleGroup })}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Pick one" /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(MUSCLE_LABEL).map(([k, l]) => (
+                      <SelectItem key={k} value={k}>{l}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-1.5">
               {ex.sets.map((s, si) => (
                 <div key={si} className="grid grid-cols-[28px_1fr_1fr_1fr_auto] gap-2 items-center text-sm">
