@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '@/components/PageHeader';
+import DayStrip from '@/components/DayStrip';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,6 +22,7 @@ export default function NewWorkout() {
   const nav = useNavigate();
   const { user } = useAuth();
   const qc = useQueryClient();
+  const [date, setDate] = useState<string>(todayISO());
   const [name, setName] = useState('');
   const [duration, setDuration] = useState('');
   const [notes, setNotes] = useState('');
@@ -30,7 +32,7 @@ export default function NewWorkout() {
   const save = useMutation({
     mutationFn: async () => {
       const { data: w, error } = await supabase.from('workouts').insert({
-        user_id: user!.id, log_date: todayISO(),
+        user_id: user!.id, log_date: date,
         name: name || null,
         duration_min: duration ? Number(duration) : null,
         notes: notes || null,
@@ -104,6 +106,8 @@ export default function NewWorkout() {
   return (
     <div className="px-5 pb-8">
       <PageHeader title="New workout" back="/workouts" />
+
+      <DayStrip date={date} onChange={setDate} />
 
       <Tabs defaultValue="manual">
         <TabsList className="grid grid-cols-2 w-full bg-secondary h-11 rounded-xl">
