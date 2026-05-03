@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Home, Utensils, Dumbbell, Footprints, Settings } from 'lucide-react';
+import { Home, Utensils, Dumbbell, Footprints, BarChart3, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const tabs = [
@@ -7,6 +7,7 @@ const tabs = [
   { to: '/food', label: 'Food', icon: Utensils },
   { to: '/workouts', label: 'Workout', icon: Dumbbell },
   { to: '/steps', label: 'Steps', icon: Footprints },
+  { to: '/report', label: 'Report', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -18,7 +19,7 @@ export default function AppLayout() {
         <Outlet key={loc.pathname} />
       </main>
       <nav className="fixed bottom-0 inset-x-0 border-t border-border bg-background/95 backdrop-blur-md z-40 safe-bottom">
-        <div className="max-w-2xl mx-auto grid grid-cols-5">
+        <div className="max-w-2xl mx-auto grid grid-cols-6">
           {tabs.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
