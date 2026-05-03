@@ -163,7 +163,7 @@ function MealSection({ meal, date, entries }: { meal: Meal; date: string; entrie
   );
 }
 
-function AddFoodDialog({ meal }: { meal: Meal }) {
+function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
