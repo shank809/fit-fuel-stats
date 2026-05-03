@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import PageHeader from '@/components/PageHeader';
+import DayStrip from '@/components/DayStrip';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
@@ -15,17 +16,19 @@ export default function Steps() {
   const { user } = useAuth();
   const { data: profile } = useProfile();
   const qc = useQueryClient();
+  const [date, setDate] = useState<string>(todayISO());
   const [val, setVal] = useState('');
 
-  const { data: today } = useQuery({
-    queryKey: ['steps', user?.id, todayISO()],
+  const { data: dayData } = useQuery({
+    queryKey: ['steps', user?.id, date],
     enabled: !!user,
     queryFn: async () => {
-      const { data } = await supabase.from('steps_log').select('*').eq('user_id', user!.id).eq('log_date', todayISO()).maybeSingle();
-      if (data) setVal(String(data.steps));
+      const { data } = await supabase.from('steps_log').select('*').eq('user_id', user!.id).eq('log_date', date).maybeSingle();
       return data;
     },
   });
+
+  useEffect(() => { setVal(dayData ? String(dayData.steps) : ''); }, [dayData, date]);
 
   const { data: history = [] } = useQuery({
     queryKey: ['steps_history', user?.id],
@@ -41,7 +44,7 @@ export default function Steps() {
     mutationFn: async () => {
       const n = parseInt(val) || 0;
       const { error } = await supabase.from('steps_log').upsert({
-        user_id: user!.id, log_date: todayISO(), steps: n,
+        user_id: user!.id, log_date: date, steps: n,
       }, { onConflict: 'user_id,log_date' });
       if (error) throw error;
     },
@@ -53,10 +56,14 @@ export default function Steps() {
   });
 
   const goal = profile?.step_goal ?? 10000;
+  const isToday = date === todayISO();
+  const subtitle = isToday ? 'today' : new Date(date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
   return (
     <div className="px-5">
-      <PageHeader title="Steps" subtitle="today" />
+      <PageHeader title="Steps" subtitle={subtitle} />
+
+      <DayStrip date={date} onChange={setDate} />
 
       <section className="bg-card border border-border rounded-3xl p-6 shadow-card text-center">
         <Footprints className="h-8 w-8 mx-auto text-accent mb-2" />
@@ -68,7 +75,7 @@ export default function Steps() {
           placeholder="0"
         />
         <div className="text-sm text-muted-foreground mt-1">/ {goal.toLocaleString()} goal</div>
-        <Button onClick={() => save.mutate()} className="mt-4 w-full h-11">Save today's steps</Button>
+        <Button onClick={() => save.mutate()} className="mt-4 w-full h-11">Save steps</Button>
       </section>
 
       <section className="mt-6">
