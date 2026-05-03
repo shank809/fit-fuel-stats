@@ -322,14 +322,15 @@ function ManualEntrySection({ entries }: { entries: any[] }) {
 
   const add = useMutation({
     mutationFn: async () => {
-      if (!cals) throw new Error('Calories required');
+      const computed = (+p || 0) * 4 + (+c || 0) * 4 + (+f || 0) * 9;
+      if (!computed) throw new Error('Enter at least one macro');
       const { error } = await supabase.from('food_log').insert({
         user_id: user!.id,
         log_date: todayISO(),
         meal: 'manual',
         name: name || 'Manual entry',
         servings: 1,
-        calories: +cals,
+        calories: Math.round(computed),
         protein: +p || 0,
         carbs: +c || 0,
         fat: +f || 0,
@@ -362,10 +363,6 @@ function ManualEntrySection({ entries }: { entries: any[] }) {
         <Input placeholder="Label (optional)" value={name} onChange={e => setName(e.target.value)} className="h-10" />
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Calories</label>
-            <Input inputMode="decimal" placeholder="0" value={cals} onChange={e => setCals(e.target.value)} className="h-11 text-base tabular-nums" />
-          </div>
-          <div>
             <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Protein (g)</label>
             <Input inputMode="decimal" placeholder="0" value={p} onChange={e => setP(e.target.value)} className="h-11 text-base tabular-nums" />
           </div>
@@ -377,8 +374,12 @@ function ManualEntrySection({ entries }: { entries: any[] }) {
             <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Fat (g)</label>
             <Input inputMode="decimal" placeholder="0" value={f} onChange={e => setF(e.target.value)} className="h-11 text-base tabular-nums" />
           </div>
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Calories (auto)</label>
+            <Input readOnly tabIndex={-1} value={Math.round((+p || 0) * 4 + (+c || 0) * 4 + (+f || 0) * 9) || ''} placeholder="0" className="h-11 text-base tabular-nums bg-secondary" />
+          </div>
         </div>
-        <Button onClick={() => add.mutate()} disabled={add.isPending || !cals} className="w-full h-12 rounded-xl text-base font-semibold">
+        <Button onClick={() => add.mutate()} disabled={add.isPending || !(+p || +c || +f)} className="w-full h-12 rounded-xl text-base font-semibold">
           {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Log entry
         </Button>
       </div>
