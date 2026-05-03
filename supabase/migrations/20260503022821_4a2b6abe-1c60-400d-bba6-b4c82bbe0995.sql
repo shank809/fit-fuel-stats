@@ -1,0 +1,2 @@
+ALTER TABLE public.food_log DROP CONSTRAINT IF EXISTS food_log_meal_check;
+ALTER TABLE public.food_log ADD CONSTRAINT food_log_meal_check CHECK (meal IN ('breakfast','lunch','dinner','snacks','manual'));
