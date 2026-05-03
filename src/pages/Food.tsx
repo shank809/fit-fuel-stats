@@ -352,7 +352,7 @@ function CustomRow({ q, onPick }: { q: string; onPick: (f: FoodItem) => void }) 
   );
 }
 
-function ManualEntrySection({ entries }: { entries: any[] }) {
+function ManualEntrySection({ date, entries }: { date: string; entries: any[] }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [name, setName] = useState('');
