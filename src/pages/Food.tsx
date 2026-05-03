@@ -230,7 +230,7 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
       }
       const { error } = await supabase.from('food_log').insert({
         user_id: user!.id,
-        log_date: todayISO(),
+        log_date: date,
         meal,
         food_id: foodId,
         name: picked.name + (picked.brand ? ` (${picked.brand})` : ''),
