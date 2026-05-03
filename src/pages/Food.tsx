@@ -45,9 +45,9 @@ export default function Food() {
       } />
 
       <Tabs value={meal} onValueChange={v => setMeal(v as Meal)}>
-        <TabsList className="grid grid-cols-4 w-full bg-secondary rounded-xl h-11">
+        <TabsList className="grid grid-cols-5 w-full bg-secondary rounded-xl h-11">
           {MEALS.map(m => (
-            <TabsTrigger key={m} value={m} className="capitalize text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm rounded-lg">
+            <TabsTrigger key={m} value={m} className="capitalize text-[11px] data-[state=active]:bg-card data-[state=active]:shadow-sm rounded-lg">
               {m}
             </TabsTrigger>
           ))}
@@ -55,7 +55,11 @@ export default function Food() {
 
         {MEALS.map(m => (
           <TabsContent key={m} value={m} className="mt-4 space-y-3">
-            <MealSection meal={m} entries={(foods as any[]).filter(f => f.meal === m)} />
+            {m === 'manual' ? (
+              <ManualEntrySection entries={(foods as any[]).filter(f => f.meal === 'manual')} />
+            ) : (
+              <MealSection meal={m} entries={(foods as any[]).filter(f => f.meal === m)} />
+            )}
           </TabsContent>
         ))}
       </Tabs>
