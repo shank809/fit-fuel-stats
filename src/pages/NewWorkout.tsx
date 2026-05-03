@@ -30,6 +30,8 @@ export default function NewWorkout() {
   const [notes, setNotes] = useState('');
   const [exs, setExs] = useState<ExerciseDraft[]>([{ exercise: '', sets: [{ reps: '', weight: '' }] }]);
   const [pasted, setPasted] = useState('');
+  const { data: tags = {} } = useExerciseTags();
+  const tagMutation = useTagExercise();
 
   const save = useMutation({
     mutationFn: async () => {
