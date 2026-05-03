@@ -322,14 +322,15 @@ function ManualEntrySection({ entries }: { entries: any[] }) {
 
   const add = useMutation({
     mutationFn: async () => {
-      if (!cals) throw new Error('Calories required');
+      const computed = (+p || 0) * 4 + (+c || 0) * 4 + (+f || 0) * 9;
+      if (!computed) throw new Error('Enter at least one macro');
       const { error } = await supabase.from('food_log').insert({
         user_id: user!.id,
         log_date: todayISO(),
         meal: 'manual',
         name: name || 'Manual entry',
         servings: 1,
-        calories: +cals,
+        calories: Math.round(computed),
         protein: +p || 0,
         carbs: +c || 0,
         fat: +f || 0,
