@@ -1,24 +1,46 @@
 import { Link } from 'react-router-dom';
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import PageHeader from '@/components/PageHeader';
 import CalorieRing from '@/components/CalorieRing';
 import MacroBar from '@/components/MacroBar';
+import DayStrip, { last7Days } from '@/components/DayStrip';
 import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
 import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/useDailyData';
 import { useExerciseTags } from '@/hooks/useExerciseTags';
-import { Utensils, Dumbbell, Footprints, Plus, Sparkles, Activity, Info } from 'lucide-react';
+import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight } from 'lucide-react';
 import { todayISO, computeDynamicTargets, type WorkoutSetLike } from '@/lib/macros';
 
-function formatDate() {
-  return new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+function formatDateLabel(iso: string) {
+  const d = new Date(iso + 'T00:00:00');
+  const today = todayISO();
+  if (iso === today) return `Today · ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
 export default function Dashboard() {
   const today = todayISO();
+  const [date, setDate] = useState(today);
+  const days = useMemo(() => last7Days(), []);
+  const idx = days.indexOf(date);
+  const canPrev = idx > 0;
+  const canNext = idx < days.length - 1;
+  const goPrev = () => canPrev && setDate(days[idx - 1]);
+  const goNext = () => canNext && setDate(days[idx + 1]);
+
+  const touchStartX = useRef<number | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => { touchStartX.current = e.touches[0].clientX; };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current == null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(dx) < 50) return;
+    if (dx < 0) goNext(); else goPrev();
+  };
+
   const { data: profile } = useProfile();
-  const { data: foods = [] } = useFoodLog(today);
-  const { data: steps } = useStepsToday(today);
-  const { data: workouts = [] } = useWorkoutsToday(today);
+  const { data: foods = [] } = useFoodLog(date);
+  const { data: steps } = useStepsToday(date);
+  const { data: workouts = [] } = useWorkoutsToday(date);
   const { data: tags = {} } = useExerciseTags();
 
   const stepCount = steps?.steps ?? 0;
@@ -52,8 +74,10 @@ export default function Dashboard() {
     <div className="px-5">
       <PageHeader
         title={profile?.display_name ? `Hi, ${profile.display_name}` : 'Today'}
-        subtitle={formatDate()}
+        subtitle={formatDateLabel(date)}
       />
+
+      <DayStrip date={date} onChange={setDate} />
 
       {needsSetup && (
         <Link to="/settings" className="block mb-4 p-4 rounded-2xl bg-gradient-hero text-accent-foreground shadow-card">
@@ -64,7 +88,27 @@ export default function Dashboard() {
         </Link>
       )}
 
-      <section className="bg-card border border-border rounded-3xl p-6 shadow-card">
+      <section
+        className="bg-card border border-border rounded-3xl p-6 shadow-card relative select-none"
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
+        <button
+          onClick={goPrev}
+          disabled={!canPrev}
+          className="absolute left-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full bg-secondary text-foreground disabled:opacity-30 active:scale-95 transition"
+          aria-label="Previous day"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button
+          onClick={goNext}
+          disabled={!canNext}
+          className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full bg-secondary text-foreground disabled:opacity-30 active:scale-95 transition"
+          aria-label="Next day"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
         <div className="flex items-center justify-between mb-1">
           <div className="text-sm font-medium text-muted-foreground">Calories</div>
           {breakdown && useDynamic && (
