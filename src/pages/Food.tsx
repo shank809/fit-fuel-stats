@@ -299,8 +299,20 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
               )}
               {seedResults.map(f => <FoodRow key={f.id} f={f} onPick={setPicked} />)}
               <CustomRow q={q} onPick={setPicked} />
+              {q.trim().length > 1 && (
+                <button
+                  onClick={() => estimateAI.mutate()}
+                  disabled={estimateAI.isPending}
+                  className="w-full text-left p-3 rounded-xl bg-gradient-to-r from-primary/10 to-accent/20 border border-primary/20 hover:from-primary/15 hover:to-accent/30 transition flex items-center gap-2 text-sm font-medium disabled:opacity-60"
+                >
+                  {estimateAI.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-primary" />}
+                  <span className="flex-1 truncate">
+                    {estimateAI.isPending ? 'Estimating…' : <>Estimate <b>"{q}"</b> with AI</>}
+                  </span>
+                </button>
+              )}
               {offResults.length > 0 && (
-                <div className="px-2 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Open Food Facts</div>
+                <div className="px-2 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Open Food Facts · 🇦🇺 Australia</div>
               )}
               {offResults.map((f, i) => <FoodRow key={'off'+i} f={f} onPick={setPicked} />)}
             </div>
