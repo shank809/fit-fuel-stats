@@ -74,8 +74,10 @@ export default function Dashboard() {
     <div className="px-5">
       <PageHeader
         title={profile?.display_name ? `Hi, ${profile.display_name}` : 'Today'}
-        subtitle={formatDate()}
+        subtitle={formatDateLabel(date)}
       />
+
+      <DayStrip date={date} onChange={setDate} />
 
       {needsSetup && (
         <Link to="/settings" className="block mb-4 p-4 rounded-2xl bg-gradient-hero text-accent-foreground shadow-card">
@@ -86,7 +88,27 @@ export default function Dashboard() {
         </Link>
       )}
 
-      <section className="bg-card border border-border rounded-3xl p-6 shadow-card">
+      <section
+        className="bg-card border border-border rounded-3xl p-6 shadow-card relative select-none"
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
+        <button
+          onClick={goPrev}
+          disabled={!canPrev}
+          className="absolute left-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full bg-secondary text-foreground disabled:opacity-30 active:scale-95 transition"
+          aria-label="Previous day"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button
+          onClick={goNext}
+          disabled={!canNext}
+          className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full bg-secondary text-foreground disabled:opacity-30 active:scale-95 transition"
+          aria-label="Next day"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
         <div className="flex items-center justify-between mb-1">
           <div className="text-sm font-medium text-muted-foreground">Calories</div>
           {breakdown && useDynamic && (
