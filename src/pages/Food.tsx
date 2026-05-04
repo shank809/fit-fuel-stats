@@ -242,14 +242,14 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
       if (!picked) throw new Error('Pick a food');
       const s = Number(servings) || 1;
       let foodId: string | undefined = picked.id;
-      if (!foodId && picked.source === 'openfoodfacts') {
-        // save to library
+      if (!foodId && (picked.source === 'openfoodfacts' || picked.source === 'ai')) {
+        // save to library so it shows up next time
         const { data, error } = await supabase.from('foods').insert({
           user_id: user!.id,
           name: picked.name, brand: picked.brand,
           serving_label: picked.serving_label,
           calories: picked.calories, protein: picked.protein, carbs: picked.carbs, fat: picked.fat,
-          source: 'openfoodfacts', external_id: picked.external_id,
+          source: picked.source, external_id: picked.external_id,
         }).select('id').single();
         if (error) throw error;
         foodId = data.id;
