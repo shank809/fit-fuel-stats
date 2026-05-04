@@ -4,7 +4,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogHeader } from '@/components/ui/dialog';
-import { Plus, Search, X, Loader2, Trash2 } from 'lucide-react';
+import { Plus, Search, X, Loader2, Trash2, Sparkles } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
@@ -191,7 +191,9 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
     enabled: open && debouncedQ.length > 2,
     queryFn: async () => {
       try {
-        const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(debouncedQ)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments,serving_size`);
+        // Bias toward Australian products (Coles, Woolworths, Aldi, IGA brands well indexed under country=australia)
+        const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(debouncedQ)}&tagtype_0=countries&tag_contains_0=contains&tag_0=australia&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments,serving_size,countries_tags`;
+        const r = await fetch(url);
         const j = await r.json();
         const items: FoodItem[] = (j.products ?? [])
           .filter((p: any) => p.product_name && p.nutriments?.['energy-kcal_100g'])
@@ -211,19 +213,43 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
     },
   });
 
+  const estimateAI = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke('estimate-food', {
+        body: { description: q },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      return data as { name: string; serving_label: string; calories: number; protein: number; carbs: number; fat: number; confidence: string; notes?: string };
+    },
+    onSuccess: (data) => {
+      setPicked({
+        name: data.name,
+        serving_label: data.serving_label,
+        calories: data.calories,
+        protein: data.protein,
+        carbs: data.carbs,
+        fat: data.fat,
+        source: 'ai',
+      });
+      toast.success(`AI estimate (${data.confidence} confidence)`);
+    },
+    onError: (e: any) => toast.error(e.message ?? 'AI estimate failed'),
+  });
+
   const add = useMutation({
     mutationFn: async () => {
       if (!picked) throw new Error('Pick a food');
       const s = Number(servings) || 1;
       let foodId: string | undefined = picked.id;
-      if (!foodId && picked.source === 'openfoodfacts') {
-        // save to library
+      if (!foodId && (picked.source === 'openfoodfacts' || picked.source === 'ai')) {
+        // save to library so it shows up next time
         const { data, error } = await supabase.from('foods').insert({
           user_id: user!.id,
           name: picked.name, brand: picked.brand,
           serving_label: picked.serving_label,
           calories: picked.calories, protein: picked.protein, carbs: picked.carbs, fat: picked.fat,
-          source: 'openfoodfacts', external_id: picked.external_id,
+          source: picked.source, external_id: picked.external_id,
         }).select('id').single();
         if (error) throw error;
         foodId = data.id;
@@ -273,8 +299,20 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
               )}
               {seedResults.map(f => <FoodRow key={f.id} f={f} onPick={setPicked} />)}
               <CustomRow q={q} onPick={setPicked} />
+              {q.trim().length > 1 && (
+                <button
+                  onClick={() => estimateAI.mutate()}
+                  disabled={estimateAI.isPending}
+                  className="w-full text-left p-3 rounded-xl bg-gradient-to-r from-primary/10 to-accent/20 border border-primary/20 hover:from-primary/15 hover:to-accent/30 transition flex items-center gap-2 text-sm font-medium disabled:opacity-60"
+                >
+                  {estimateAI.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-primary" />}
+                  <span className="flex-1 truncate">
+                    {estimateAI.isPending ? 'Estimating…' : <>Estimate <b>"{q}"</b> with AI</>}
+                  </span>
+                </button>
+              )}
               {offResults.length > 0 && (
-                <div className="px-2 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Open Food Facts</div>
+                <div className="px-2 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Open Food Facts · 🇦🇺 Australia</div>
               )}
               {offResults.map((f, i) => <FoodRow key={'off'+i} f={f} onPick={setPicked} />)}
             </div>
