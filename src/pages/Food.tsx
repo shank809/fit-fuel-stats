@@ -191,7 +191,9 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
     enabled: open && debouncedQ.length > 2,
     queryFn: async () => {
       try {
-        const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(debouncedQ)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments,serving_size`);
+        // Bias toward Australian products (Coles, Woolworths, Aldi, IGA brands well indexed under country=australia)
+        const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(debouncedQ)}&tagtype_0=countries&tag_contains_0=contains&tag_0=australia&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments,serving_size,countries_tags`;
+        const r = await fetch(url);
         const j = await r.json();
         const items: FoodItem[] = (j.products ?? [])
           .filter((p: any) => p.product_name && p.nutriments?.['energy-kcal_100g'])
@@ -209,6 +211,30 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
         return items;
       } catch { return []; }
     },
+  });
+
+  const estimateAI = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke('estimate-food', {
+        body: { description: q },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      return data as { name: string; serving_label: string; calories: number; protein: number; carbs: number; fat: number; confidence: string; notes?: string };
+    },
+    onSuccess: (data) => {
+      setPicked({
+        name: data.name,
+        serving_label: data.serving_label,
+        calories: data.calories,
+        protein: data.protein,
+        carbs: data.carbs,
+        fat: data.fat,
+        source: 'ai',
+      });
+      toast.success(`AI estimate (${data.confidence} confidence)`);
+    },
+    onError: (e: any) => toast.error(e.message ?? 'AI estimate failed'),
   });
 
   const add = useMutation({
