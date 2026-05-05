@@ -120,8 +120,8 @@ function currentMealGuess(): Meal {
 
 function MealSection({ meal, date, entries }: { meal: Meal; date: string; entries: any[] }) {
   const totals = sumMacros(entries);
-  const { user } = useAuth();
   const qc = useQueryClient();
+  const [editing, setEditing] = useState<any | null>(null);
 
   const del = useMutation({
     mutationFn: async (id: string) => {
@@ -136,7 +136,10 @@ function MealSection({ meal, date, entries }: { meal: Meal; date: string; entrie
 
   return (
     <>
-      <AddFoodDialog meal={meal} date={date} />
+      <div className="flex gap-2">
+        <div className="flex-1"><AddFoodDialog meal={meal} date={date} /></div>
+        <MealActionsMenu meal={meal} date={date} entries={entries} />
+      </div>
 
       {entries.length === 0 ? (
         <div className="text-center py-10 text-muted-foreground text-sm">No {meal} logged yet.</div>
@@ -144,12 +147,15 @@ function MealSection({ meal, date, entries }: { meal: Meal; date: string; entrie
         <div className="space-y-2">
           {entries.map(f => (
             <div key={f.id} className="bg-card border border-border rounded-xl p-3 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-medium truncate">{f.name}</div>
+              <button onClick={() => setEditing(f)} className="min-w-0 flex-1 text-left">
+                <div className="font-medium truncate flex items-center gap-1.5">
+                  {f.name}
+                  <Pencil className="h-3 w-3 text-muted-foreground opacity-60 shrink-0" />
+                </div>
                 <div className="text-xs text-muted-foreground tabular-nums">
                   {Number(f.servings)} × · {Math.round(f.calories)} kcal · P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}
                 </div>
-              </div>
+              </button>
               <button onClick={() => del.mutate(f.id)} className="p-2 text-muted-foreground hover:text-danger">
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -160,6 +166,177 @@ function MealSection({ meal, date, entries }: { meal: Meal; date: string; entrie
           </div>
         </div>
       )}
+
+      <EditEntryDialog entry={editing} onClose={() => setEditing(null)} />
+    </>
+  );
+}
+
+function EditEntryDialog({ entry, onClose }: { entry: any | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [servings, setServings] = useState('1');
+  const [name, setName] = useState('');
+  useEffect(() => { if (entry) { setServings(String(entry.servings)); setName(entry.name); } }, [entry]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!entry) return;
+      const s = Number(servings) || 1;
+      const ratio = s / Number(entry.servings || 1);
+      const { error } = await supabase.from('food_log').update({
+        name,
+        servings: s,
+        calories: Number(entry.calories) * ratio,
+        protein: Number(entry.protein) * ratio,
+        carbs: Number(entry.carbs) * ratio,
+        fat: Number(entry.fat) * ratio,
+      }).eq('id', entry.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['food_log'] }); toast.success('Updated'); onClose(); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  return (
+    <Dialog open={!!entry} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Edit entry</DialogTitle></DialogHeader>
+        {entry && (
+          <div className="space-y-3">
+            <Input value={name} onChange={e => setName(e.target.value)} />
+            <div>
+              <label className="text-xs text-muted-foreground">Servings</label>
+              <Input inputMode="decimal" value={servings} onChange={e => setServings(e.target.value)} className="h-12 text-lg text-center font-semibold" />
+            </div>
+            <div className="bg-secondary rounded-xl p-3 text-sm tabular-nums text-center">
+              <b className="text-lg">{Math.round((Number(entry.calories) / Number(entry.servings || 1)) * (Number(servings) || 0))}</b> kcal
+            </div>
+            <Button onClick={() => save.mutate()} disabled={save.isPending} className="w-full h-11">Save</Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; entries: any[] }) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const [presetDialog, setPresetDialog] = useState(false);
+  const [copyDialog, setCopyDialog] = useState(false);
+  const [presetName, setPresetName] = useState('');
+
+  const { data: presets = [] } = useQuery({
+    queryKey: ['meal_presets', user?.id, meal],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data } = await supabase.from('meal_presets').select('*').eq('user_id', user!.id).eq('meal', meal).order('created_at', { ascending: false });
+      return data ?? [];
+    },
+  });
+
+  const savePreset = useMutation({
+    mutationFn: async () => {
+      if (!presetName.trim() || entries.length === 0) throw new Error('Name + at least one item required');
+      const items = entries.map(e => ({
+        name: e.name, servings: Number(e.servings),
+        calories: Number(e.calories), protein: Number(e.protein), carbs: Number(e.carbs), fat: Number(e.fat),
+        food_id: e.food_id ?? null, notes: e.notes ?? null,
+      }));
+      const { error } = await supabase.from('meal_presets').insert({ user_id: user!.id, name: presetName.trim(), meal, items });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['meal_presets'] }); setPresetDialog(false); setPresetName(''); toast.success('Preset saved'); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const applyPreset = useMutation({
+    mutationFn: async (preset: any) => {
+      const rows = (preset.items as any[]).map(it => ({
+        user_id: user!.id, log_date: date, meal,
+        food_id: it.food_id ?? null, name: it.name,
+        servings: it.servings, calories: it.calories,
+        protein: it.protein, carbs: it.carbs, fat: it.fat, notes: it.notes ?? null,
+      }));
+      const { error } = await supabase.from('food_log').insert(rows);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['food_log'] }); toast.success('Applied — tap items to tweak'); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const deletePreset = useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.from('meal_presets').delete().eq('id', id); if (error) throw error; },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['meal_presets'] }); toast.success('Preset deleted'); },
+  });
+
+  const copyFromDay = useMutation({
+    mutationFn: async (fromDate: string) => {
+      const { data, error } = await supabase.from('food_log').select('*').eq('user_id', user!.id).eq('log_date', fromDate).eq('meal', meal);
+      if (error) throw error;
+      if (!data || data.length === 0) throw new Error('Nothing to copy from that day');
+      const rows = data.map(e => ({
+        user_id: user!.id, log_date: date, meal,
+        food_id: e.food_id, name: e.name, servings: e.servings,
+        calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, notes: e.notes,
+      }));
+      const { error: e2 } = await supabase.from('food_log').insert(rows);
+      if (e2) throw e2;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['food_log'] }); setCopyDialog(false); toast.success('Copied — tap items to tweak'); },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const pastDays = last7Days().filter(d => d !== date).reverse();
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" className="h-12 px-3 rounded-2xl shrink-0"><MoreVertical className="h-4 w-4" /></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64 bg-popover">
+          <DropdownMenuItem disabled={entries.length === 0} onClick={() => setPresetDialog(true)}>
+            <Bookmark className="h-4 w-4 mr-2" /> Save this meal as preset
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setCopyDialog(true)}>
+            <Copy className="h-4 w-4 mr-2" /> Copy from past day
+          </DropdownMenuItem>
+          {presets.length > 0 && <DropdownMenuSeparator />}
+          {presets.length > 0 && <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">Apply preset</DropdownMenuLabel>}
+          {presets.map((p: any) => (
+            <DropdownMenuItem key={p.id} className="flex items-center justify-between gap-2" onSelect={(e) => { e.preventDefault(); applyPreset.mutate(p); }}>
+              <span className="truncate flex-1">{p.name} <span className="text-xs text-muted-foreground">({(p.items as any[]).length})</span></span>
+              <button onClick={(e) => { e.stopPropagation(); deletePreset.mutate(p.id); }} className="p-1 text-muted-foreground hover:text-danger">
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog open={presetDialog} onOpenChange={setPresetDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Save {meal} as preset</DialogTitle></DialogHeader>
+          <div className="text-xs text-muted-foreground">Saves all {entries.length} items so you can re-apply to any day and tweak after.</div>
+          <Input placeholder="e.g. Oats + nuts bowl" value={presetName} onChange={e => setPresetName(e.target.value)} autoFocus />
+          <Button onClick={() => savePreset.mutate()} disabled={savePreset.isPending || !presetName.trim()} className="w-full h-11">Save preset</Button>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={copyDialog} onOpenChange={setCopyDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Copy {meal} from…</DialogTitle></DialogHeader>
+          <div className="space-y-1.5 max-h-80 overflow-y-auto">
+            {pastDays.map(d => (
+              <button key={d} onClick={() => copyFromDay.mutate(d)} className="w-full text-left p-3 rounded-xl bg-secondary hover:bg-secondary/70 flex items-center justify-between">
+                <span className="text-sm font-medium">{new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</span>
+                <span className="text-xs text-muted-foreground">{dayLabel(d)}</span>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
