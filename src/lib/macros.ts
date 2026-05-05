@@ -206,9 +206,12 @@ export function goalAdjustment(goal: Goal | string | null | undefined): number {
 }
 
 function macroSplit(calories: number, weight_kg: number, goal: Goal): MacroTargets {
+  // Protein: ISSN position stand (2.0 bulk, 1.8 maintain, 2.4 cut g/kg)
   const proteinPerKg = goal === 'bulk' ? 2.0 : goal === 'cut' ? 2.4 : 1.8;
   const protein = Math.round(weight_kg * proteinPerKg);
-  const fat = Math.round(weight_kg * 1.0);
+  // Fat: 25% of total calories (ACSM recommended 20–35% range)
+  const fat = Math.round((calories * 0.25) / 9);
+  // Carbs: remainder
   const carbs = Math.max(0, Math.round((calories - protein * 4 - fat * 9) / 4));
   return { calories, protein, carbs, fat };
 }
