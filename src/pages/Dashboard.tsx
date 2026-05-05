@@ -218,17 +218,44 @@ export default function Dashboard() {
 
       {foods.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2">Eaten today</h2>
-          <div className="space-y-2">
-            {foods.map((f: any) => (
-              <div key={f.id} className="bg-card border border-border rounded-xl p-3 flex items-center justify-between">
-                <div className="min-w-0">
-                  <div className="font-medium truncate">{f.name}</div>
-                  <div className="text-xs text-muted-foreground capitalize">{f.meal} · {Number(f.servings)} serving{Number(f.servings) !== 1 ? 's' : ''}</div>
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+            {date === today ? 'Eaten today' : 'Eaten this day'}
+          </h2>
+          <div className="space-y-4">
+            {(['breakfast','lunch','dinner','snacks','manual'] as const).map(meal => {
+              const items = (foods as any[]).filter(f => f.meal === meal);
+              if (items.length === 0) return null;
+              const mt = sumMacros(items as any);
+              return (
+                <div key={meal}>
+                  <div className="flex items-baseline justify-between mb-1.5 px-1">
+                    <h3 className="text-xs font-semibold capitalize tracking-wide">{meal}</h3>
+                    <div className="text-[10px] text-muted-foreground tabular-nums">
+                      {Math.round(mt.calories)} kcal · P{Math.round(mt.protein)} C{Math.round(mt.carbs)} F{Math.round(mt.fat)}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    {items.map((f: any) => (
+                      <Link
+                        key={f.id}
+                        to="/food"
+                        className="block bg-card border border-border rounded-xl p-3 active:scale-[0.99] transition"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-medium truncate text-sm">{f.name}</div>
+                            <div className="text-[11px] text-muted-foreground tabular-nums">
+                              {Number(f.servings)} × · P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}
+                            </div>
+                          </div>
+                          <div className="text-sm tabular-nums font-semibold shrink-0">{Math.round(f.calories)}<span className="text-[10px] text-muted-foreground font-normal ml-1">kcal</span></div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-                <div className="text-sm tabular-nums font-semibold">{Math.round(f.calories)} kcal</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
