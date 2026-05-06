@@ -353,6 +353,15 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
 
   useEffect(() => { const t = setTimeout(() => setDebouncedQ(q), 300); return () => clearTimeout(t); }, [q]);
 
+  const { data: loggedSet } = useQuery({
+    queryKey: ['logged_food_ids', user?.id],
+    enabled: open && !!user,
+    queryFn: async () => {
+      const { data } = await supabase.from('food_log').select('food_id').eq('user_id', user!.id).not('food_id', 'is', null).limit(1000);
+      return new Set((data ?? []).map((r: any) => r.food_id));
+    },
+  });
+
   const { data: seedResults = [] } = useQuery({
     queryKey: ['foods', debouncedQ],
     enabled: open,
