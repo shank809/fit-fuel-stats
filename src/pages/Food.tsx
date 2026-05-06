@@ -484,7 +484,7 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
               {seedResults.length > 0 && (
                 <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Library</div>
               )}
-              {seedResults.map(f => <FoodRow key={f.id} f={f} onPick={setPicked} />)}
+              {seedResults.map(f => <FoodRow key={f.id} f={f} onPick={setPicked} logged={!!(f.id && loggedSet?.has(f.id))} />)}
               <CustomRow q={q} onPick={setPicked} />
               {q.trim().length > 1 && (
                 <button
