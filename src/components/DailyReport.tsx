@@ -127,23 +127,35 @@ function ReportBody({ foods, workouts, steps, breakdown, tags }:
     });
   }
 
+  // Remaining budget — never recommend something that breaks the day's ceilings
+  const budget = {
+    calories: Math.max(0, t.calories - totals.calories),
+    protein: Math.max(0, t.protein - totals.protein),
+    carbs: Math.max(0, t.carbs - totals.carbs),
+    fat: Math.max(0, t.fat - totals.fat),
+  };
+
   // Tomorrow recommendations
   const recs: string[] = [];
   if (dProtein < -20) {
-    recs.push(`You were ${Math.round(-dProtein)}g short on protein — add a protein source at ${suggestMealForProtein(byMeal)} tomorrow (e.g. 150g tofu, 3 eggs, or 200g Greek yoghurt).`);
+    const sugg = suggestProtein(-dProtein, budget);
+    recs.push(`You were ${Math.round(-dProtein)}g short on protein — at ${suggestMealForProtein(byMeal)} tomorrow add ${sugg}.`);
   }
   if (dFat > 15) {
     const fatTop = topBy('fat');
     recs.push(`Fat was ${Math.round(dFat)}g over — ${MEAL_LABEL[fatTop.meal]} contributed most. Trim nuts/oils there tomorrow.`);
   }
   if (steps > 12000 && dCarbs < -50) {
-    recs.push(`Steps were ${steps.toLocaleString()} — your carb target was ${t.carbs}g but you only hit ${Math.round(totals.carbs)}g. On high-step days add rice, oats or sweet potato at dinner.`);
+    const sugg = suggestCarb(-dCarbs, budget);
+    recs.push(`Steps were ${steps.toLocaleString()} but carbs were ${Math.round(-dCarbs)}g under target. Add ${sugg} at dinner.`);
   }
   if (isTrainingDay && !proteinAround) {
-    recs.push(`No protein-rich food (≥15g) within 2h of your workout. Aim for a post-workout protein hit (whey, eggs, paneer) tomorrow.`);
+    const sugg = suggestProtein(25, budget);
+    recs.push(`No protein-rich food (≥15g) within 2h of your workout. Tomorrow have ${sugg} post-workout.`);
   }
   if (zeroProtein.length > 0) {
-    recs.push(`${zeroProtein.map(m => MEAL_LABEL[m.meal]).join(', ')} had no protein. Add an easy source (Greek yoghurt, eggs, lentils) to make it count.`);
+    const sugg = suggestProtein(15, budget);
+    recs.push(`${zeroProtein.map(m => MEAL_LABEL[m.meal]).join(', ')} had no protein. Add ${sugg} to make it count.`);
   }
   if (totals.calories < t.calories * 0.85) {
     recs.push(`You were ${Math.round(t.calories - totals.calories)} kcal under target — under-eating on ${isTrainingDay ? 'training' : 'rest'} days slows recovery. Add a balanced snack.`);
