@@ -261,6 +261,14 @@ export default function Dashboard() {
         </section>
       )}
 
+      <DailyReport
+        foods={foods as any[]}
+        workouts={workouts as any[]}
+        steps={stepCount}
+        breakdown={breakdown}
+        tags={tags}
+      />
+
       <div className="h-8" />
     </div>
   );
