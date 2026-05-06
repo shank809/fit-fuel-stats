@@ -530,11 +530,14 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
   );
 }
 
-function FoodRow({ f, onPick }: { f: FoodItem; onPick: (f: FoodItem) => void }) {
+function FoodRow({ f, onPick, logged }: { f: FoodItem; onPick: (f: FoodItem) => void; logged?: boolean }) {
   return (
     <button onClick={() => onPick(f)} className="w-full text-left p-3 rounded-xl hover:bg-secondary transition flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <div className="font-medium truncate text-sm">{f.name}</div>
+        <div className="font-medium truncate text-sm flex items-center gap-1.5">
+          <span className="truncate">{f.name}</span>
+          {logged && <BadgeCheck className="h-3.5 w-3.5 text-success shrink-0" aria-label="Logged before" />}
+        </div>
         <div className="text-[11px] text-muted-foreground truncate">
           {f.brand ? `${f.brand} · ` : ''}{f.serving_label}
         </div>
