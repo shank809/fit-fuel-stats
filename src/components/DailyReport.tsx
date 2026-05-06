@@ -264,6 +264,55 @@ function suggestMealForProtein(byMeal: Record<Meal, any[]>): string {
   return lowest ? MEAL_LABEL[lowest.m].toLowerCase() : 'dinner';
 }
 
+type Budget = { calories: number; protein: number; carbs: number; fat: number };
+
+const PROTEIN_OPTS = [
+  { name: 'Greek yoghurt', unit: 'g',     per: { p: 0.10, c: 0.04, f: 0.04,  kcal: 0.97 } },
+  { name: 'tofu (firm)',   unit: 'g',     per: { p: 0.15, c: 0.02, f: 0.08,  kcal: 1.45 } },
+  { name: 'paneer',        unit: 'g',     per: { p: 0.18, c: 0.03, f: 0.20,  kcal: 2.65 } },
+  { name: 'cooked lentils',unit: 'g',     per: { p: 0.09, c: 0.20, f: 0.004, kcal: 1.16 } },
+  { name: 'whey scoop',    unit: 'scoop', per: { p: 24,   c: 3,    f: 1.5,   kcal: 120  } },
+  { name: 'egg',           unit: 'egg',   per: { p: 6,    c: 0.5,  f: 5,     kcal: 72   } },
+];
+const CARB_OPTS = [
+  { name: 'cooked rice',  unit: 'g',      per: { p: 0.027, c: 0.28, f: 0.003, kcal: 1.30 } },
+  { name: 'cooked oats',  unit: 'g',      per: { p: 0.025, c: 0.12, f: 0.015, kcal: 0.71 } },
+  { name: 'sweet potato', unit: 'g',      per: { p: 0.016, c: 0.20, f: 0.001, kcal: 0.86 } },
+  { name: 'banana',       unit: 'banana', per: { p: 1.3,   c: 27,   f: 0.3,   kcal: 105  } },
+];
+
+function fits(amount: number, per: any, b: Budget) {
+  return per.kcal * amount <= b.calories + 30
+      && per.f * amount    <= b.fat + 3
+      && per.c * amount    <= b.carbs + 10;
+}
+
+function suggestProtein(needG: number, b: Budget): string {
+  for (const o of PROTEIN_OPTS) {
+    const amt = needG / o.per.p;
+    const rounded = o.unit === 'g' ? Math.round(amt / 10) * 10 : Math.max(1, Math.round(amt));
+    if (rounded <= 0) continue;
+    if (fits(rounded, o.per, b)) {
+      if (o.unit === 'g') return `${rounded}g ${o.name}`;
+      return `${rounded} ${o.name}${rounded > 1 ? 's' : ''}`;
+    }
+  }
+  return `a lean protein source (~${Math.round(needG)}g) within today's calorie budget`;
+}
+
+function suggestCarb(needG: number, b: Budget): string {
+  for (const o of CARB_OPTS) {
+    const amt = needG / o.per.c;
+    const rounded = o.unit === 'g' ? Math.round(amt / 10) * 10 : Math.max(1, Math.round(amt));
+    if (rounded <= 0) continue;
+    if (fits(rounded, o.per, b)) {
+      if (o.unit === 'g') return `${rounded}g ${o.name}`;
+      return `${rounded} ${o.name}${rounded > 1 ? 's' : ''}`;
+    }
+  }
+  return `extra carbs (~${Math.round(needG)}g) that fit your remaining calorie budget`;
+}
+
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">{children}</h3>;
 }
