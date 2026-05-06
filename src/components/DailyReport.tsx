@@ -127,23 +127,35 @@ function ReportBody({ foods, workouts, steps, breakdown, tags }:
     });
   }
 
+  // Remaining budget — never recommend something that breaks the day's ceilings
+  const budget = {
+    calories: Math.max(0, t.calories - totals.calories),
+    protein: Math.max(0, t.protein - totals.protein),
+    carbs: Math.max(0, t.carbs - totals.carbs),
+    fat: Math.max(0, t.fat - totals.fat),
+  };
+
   // Tomorrow recommendations
   const recs: string[] = [];
   if (dProtein < -20) {
-    recs.push(`You were ${Math.round(-dProtein)}g short on protein — add a protein source at ${suggestMealForProtein(byMeal)} tomorrow (e.g. 150g tofu, 3 eggs, or 200g Greek yoghurt).`);
+    const sugg = suggestProtein(-dProtein, budget);
+    recs.push(`You were ${Math.round(-dProtein)}g short on protein — at ${suggestMealForProtein(byMeal)} tomorrow add ${sugg}.`);
   }
   if (dFat > 15) {
     const fatTop = topBy('fat');
     recs.push(`Fat was ${Math.round(dFat)}g over — ${MEAL_LABEL[fatTop.meal]} contributed most. Trim nuts/oils there tomorrow.`);
   }
   if (steps > 12000 && dCarbs < -50) {
-    recs.push(`Steps were ${steps.toLocaleString()} — your carb target was ${t.carbs}g but you only hit ${Math.round(totals.carbs)}g. On high-step days add rice, oats or sweet potato at dinner.`);
+    const sugg = suggestCarb(-dCarbs, budget);
+    recs.push(`Steps were ${steps.toLocaleString()} but carbs were ${Math.round(-dCarbs)}g under target. Add ${sugg} at dinner.`);
   }
   if (isTrainingDay && !proteinAround) {
-    recs.push(`No protein-rich food (≥15g) within 2h of your workout. Aim for a post-workout protein hit (whey, eggs, paneer) tomorrow.`);
+    const sugg = suggestProtein(25, budget);
+    recs.push(`No protein-rich food (≥15g) within 2h of your workout. Tomorrow have ${sugg} post-workout.`);
   }
   if (zeroProtein.length > 0) {
-    recs.push(`${zeroProtein.map(m => MEAL_LABEL[m.meal]).join(', ')} had no protein. Add an easy source (Greek yoghurt, eggs, lentils) to make it count.`);
+    const sugg = suggestProtein(15, budget);
+    recs.push(`${zeroProtein.map(m => MEAL_LABEL[m.meal]).join(', ')} had no protein. Add ${sugg} to make it count.`);
   }
   if (totals.calories < t.calories * 0.85) {
     recs.push(`You were ${Math.round(t.calories - totals.calories)} kcal under target — under-eating on ${isTrainingDay ? 'training' : 'rest'} days slows recovery. Add a balanced snack.`);
@@ -250,6 +262,55 @@ function suggestMealForProtein(byMeal: Record<Meal, any[]>): string {
     .filter(x => x.count > 0)
     .sort((a, b) => a.p - b.p)[0];
   return lowest ? MEAL_LABEL[lowest.m].toLowerCase() : 'dinner';
+}
+
+type Budget = { calories: number; protein: number; carbs: number; fat: number };
+
+const PROTEIN_OPTS = [
+  { name: 'Greek yoghurt', unit: 'g',     per: { p: 0.10, c: 0.04, f: 0.04,  kcal: 0.97 } },
+  { name: 'tofu (firm)',   unit: 'g',     per: { p: 0.15, c: 0.02, f: 0.08,  kcal: 1.45 } },
+  { name: 'paneer',        unit: 'g',     per: { p: 0.18, c: 0.03, f: 0.20,  kcal: 2.65 } },
+  { name: 'cooked lentils',unit: 'g',     per: { p: 0.09, c: 0.20, f: 0.004, kcal: 1.16 } },
+  { name: 'whey scoop',    unit: 'scoop', per: { p: 24,   c: 3,    f: 1.5,   kcal: 120  } },
+  { name: 'egg',           unit: 'egg',   per: { p: 6,    c: 0.5,  f: 5,     kcal: 72   } },
+];
+const CARB_OPTS = [
+  { name: 'cooked rice',  unit: 'g',      per: { p: 0.027, c: 0.28, f: 0.003, kcal: 1.30 } },
+  { name: 'cooked oats',  unit: 'g',      per: { p: 0.025, c: 0.12, f: 0.015, kcal: 0.71 } },
+  { name: 'sweet potato', unit: 'g',      per: { p: 0.016, c: 0.20, f: 0.001, kcal: 0.86 } },
+  { name: 'banana',       unit: 'banana', per: { p: 1.3,   c: 27,   f: 0.3,   kcal: 105  } },
+];
+
+function fits(amount: number, per: any, b: Budget) {
+  return per.kcal * amount <= b.calories + 30
+      && per.f * amount    <= b.fat + 3
+      && per.c * amount    <= b.carbs + 10;
+}
+
+function suggestProtein(needG: number, b: Budget): string {
+  for (const o of PROTEIN_OPTS) {
+    const amt = needG / o.per.p;
+    const rounded = o.unit === 'g' ? Math.round(amt / 10) * 10 : Math.max(1, Math.round(amt));
+    if (rounded <= 0) continue;
+    if (fits(rounded, o.per, b)) {
+      if (o.unit === 'g') return `${rounded}g ${o.name}`;
+      return `${rounded} ${o.name}${rounded > 1 ? 's' : ''}`;
+    }
+  }
+  return `a lean protein source (~${Math.round(needG)}g) within today's calorie budget`;
+}
+
+function suggestCarb(needG: number, b: Budget): string {
+  for (const o of CARB_OPTS) {
+    const amt = needG / o.per.c;
+    const rounded = o.unit === 'g' ? Math.round(amt / 10) * 10 : Math.max(1, Math.round(amt));
+    if (rounded <= 0) continue;
+    if (fits(rounded, o.per, b)) {
+      if (o.unit === 'g') return `${rounded}g ${o.name}`;
+      return `${rounded} ${o.name}${rounded > 1 ? 's' : ''}`;
+    }
+  }
+  return `extra carbs (~${Math.round(needG)}g) that fit your remaining calorie budget`;
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {

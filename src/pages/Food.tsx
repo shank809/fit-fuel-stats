@@ -4,7 +4,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogHeader } from '@/components/ui/dialog';
-import { Plus, Search, X, Loader2, Trash2, Sparkles, Bookmark, Copy, MoreVertical, Pencil } from 'lucide-react';
+import { Plus, Search, X, Loader2, Trash2, Sparkles, Bookmark, Copy, MoreVertical, Pencil, BadgeCheck } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
@@ -353,6 +353,15 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
 
   useEffect(() => { const t = setTimeout(() => setDebouncedQ(q), 300); return () => clearTimeout(t); }, [q]);
 
+  const { data: loggedSet } = useQuery({
+    queryKey: ['logged_food_ids', user?.id],
+    enabled: open && !!user,
+    queryFn: async () => {
+      const { data } = await supabase.from('food_log').select('food_id').eq('user_id', user!.id).not('food_id', 'is', null).limit(1000);
+      return new Set((data ?? []).map((r: any) => r.food_id));
+    },
+  });
+
   const { data: seedResults = [] } = useQuery({
     queryKey: ['foods', debouncedQ],
     enabled: open,
@@ -475,7 +484,7 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
               {seedResults.length > 0 && (
                 <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Library</div>
               )}
-              {seedResults.map(f => <FoodRow key={f.id} f={f} onPick={setPicked} />)}
+              {seedResults.map(f => <FoodRow key={f.id} f={f} onPick={setPicked} logged={!!(f.id && loggedSet?.has(f.id))} />)}
               <CustomRow q={q} onPick={setPicked} />
               {q.trim().length > 1 && (
                 <button
@@ -521,11 +530,14 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
   );
 }
 
-function FoodRow({ f, onPick }: { f: FoodItem; onPick: (f: FoodItem) => void }) {
+function FoodRow({ f, onPick, logged }: { f: FoodItem; onPick: (f: FoodItem) => void; logged?: boolean }) {
   return (
     <button onClick={() => onPick(f)} className="w-full text-left p-3 rounded-xl hover:bg-secondary transition flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <div className="font-medium truncate text-sm">{f.name}</div>
+        <div className="font-medium truncate text-sm flex items-center gap-1.5">
+          <span className="truncate">{f.name}</span>
+          {logged && <BadgeCheck className="h-3.5 w-3.5 text-success shrink-0" aria-label="Logged before" />}
+        </div>
         <div className="text-[11px] text-muted-foreground truncate">
           {f.brand ? `${f.brand} · ` : ''}{f.serving_label}
         </div>
