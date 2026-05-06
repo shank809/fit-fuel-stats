@@ -9,6 +9,7 @@ import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/
 import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight } from 'lucide-react';
 import { todayISO, computeDynamicTargets, type WorkoutSetLike } from '@/lib/macros';
+import DailyReport from '@/components/DailyReport';
 
 function formatDateLabel(iso: string) {
   const d = new Date(iso + 'T00:00:00');
