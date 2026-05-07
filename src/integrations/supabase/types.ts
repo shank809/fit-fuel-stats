@@ -244,6 +244,63 @@ export type Database = {
         }
         Relationships: []
       }
+      recipes: {
+        Row: {
+          calories: number
+          carbs: number
+          categories: string[]
+          created_at: string
+          fat: number
+          id: string
+          ingredients: Json
+          is_seed: boolean
+          meal: string
+          method: Json
+          name: string
+          prep_time_min: number
+          protein: number
+          servings: number
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          calories?: number
+          carbs?: number
+          categories?: string[]
+          created_at?: string
+          fat?: number
+          id?: string
+          ingredients?: Json
+          is_seed?: boolean
+          meal: string
+          method?: Json
+          name: string
+          prep_time_min?: number
+          protein?: number
+          servings?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          calories?: number
+          carbs?: number
+          categories?: string[]
+          created_at?: string
+          fat?: number
+          id?: string
+          ingredients?: Json
+          is_seed?: boolean
+          meal?: string
+          method?: Json
+          name?: string
+          prep_time_min?: number
+          protein?: number
+          servings?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       steps_log: {
         Row: {
           id: string

@@ -12,6 +12,7 @@ import Workouts from "./pages/Workouts";
 import NewWorkout from "./pages/NewWorkout";
 import Steps from "./pages/Steps";
 import Report from "./pages/Report";
+import Recipes from "./pages/Recipes";
 import Settings from "./pages/Settings";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound.tsx";
@@ -36,6 +37,7 @@ const App = () => (
               <Route path="/workouts/new" element={<NewWorkout />} />
               <Route path="/steps" element={<Steps />} />
               <Route path="/report" element={<Report />} />
+              <Route path="/recipes" element={<Recipes />} />
               <Route path="/settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<NotFound />} />
