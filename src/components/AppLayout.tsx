@@ -1,13 +1,13 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Home, Utensils, Dumbbell, Footprints, BarChart3, Settings } from 'lucide-react';
+import { Home, Utensils, Dumbbell, Footprints, ChefHat, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const tabs = [
   { to: '/', label: 'Today', icon: Home, end: true },
   { to: '/food', label: 'Food', icon: Utensils },
+  { to: '/recipes', label: 'Recipes', icon: ChefHat },
   { to: '/workouts', label: 'Workout', icon: Dumbbell },
   { to: '/steps', label: 'Steps', icon: Footprints },
-  { to: '/report', label: 'Report', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
