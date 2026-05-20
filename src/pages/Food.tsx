@@ -10,9 +10,15 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { todayISO } from '@/lib/macros';
-import { useFoodLog, sumMacros } from '@/hooks/useDailyData';
+import { useFoodLog, useWorkoutsToday, sumMacros } from '@/hooks/useDailyData';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
+import {
+  composeLoggedAtIso,
+  formatFoodLogTime,
+  localTimeInputValueFromLoggedAt,
+} from '@/lib/mealTiming';
 
 type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks' | 'manual';
 const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snacks', 'manual'];
@@ -49,10 +55,19 @@ function dayLabel(iso: string) {
   return d.toLocaleDateString(undefined, { weekday: 'short' });
 }
 
+function loggedAtSort(a: { logged_at?: string }, b: { logged_at?: string }) {
+  const ta = a.logged_at ? new Date(a.logged_at).getTime() : 0;
+  const tb = b.logged_at ? new Date(b.logged_at).getTime() : 0;
+  return ta - tb;
+}
+
 export default function Food() {
   const [meal, setMeal] = useState<Meal>(currentMealGuess());
   const [date, setDate] = useState<string>(todayISO());
+  const { data: profile } = useProfile();
   const { data: foods = [] } = useFoodLog(date);
+  const { data: dayWorkouts = [] } = useWorkoutsToday(date);
+  const dailyProteinTarget = getEffectiveTargets(profile, dayWorkouts.length > 0).protein;
   const totals = sumMacros(foods as any);
   const days = last7Days();
 
@@ -99,9 +114,9 @@ export default function Food() {
         {MEALS.map(m => (
           <TabsContent key={m} value={m} className="mt-4 space-y-3">
             {m === 'manual' ? (
-              <ManualEntrySection date={date} entries={(foods as any[]).filter(f => f.meal === 'manual')} />
+              <ManualEntrySection date={date} dailyProteinTarget={dailyProteinTarget} entries={(foods as any[]).filter(f => f.meal === 'manual').slice().sort(loggedAtSort)} />
             ) : (
-              <MealSection meal={m} date={date} entries={(foods as any[]).filter(f => f.meal === m)} />
+              <MealSection meal={m} date={date} dailyProteinTarget={dailyProteinTarget} entries={(foods as any[]).filter(f => f.meal === m).slice().sort(loggedAtSort)} />
             )}
           </TabsContent>
         ))}
@@ -118,10 +133,11 @@ function currentMealGuess(): Meal {
   return 'snacks';
 }
 
-function MealSection({ meal, date, entries }: { meal: Meal; date: string; entries: any[] }) {
+function MealSection({ meal, date, entries, dailyProteinTarget }: { meal: Meal; date: string; entries: any[]; dailyProteinTarget: number }) {
   const totals = sumMacros(entries);
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
+  const [timeEdit, setTimeEdit] = useState<any | null>(null);
 
   const del = useMutation({
     mutationFn: async (id: string) => {
@@ -134,8 +150,23 @@ function MealSection({ meal, date, entries }: { meal: Meal; date: string; entrie
     },
   });
 
+  const mealProtein = totals.protein;
+  const proteinBarPct = Math.min(100, (mealProtein / Math.max(dailyProteinTarget, 1)) * 100);
+
   return (
     <>
+      <div className="mb-2 space-y-1">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold shrink-0">Protein</span>
+          <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[hsl(var(--macro-protein))] transition-[width]"
+              style={{ width: `${proteinBarPct}%` }}
+            />
+          </div>
+          <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{Math.round(mealProtein)}g</span>
+        </div>
+      </div>
       <div className="flex gap-2">
         <div className="flex-1"><AddFoodDialog meal={meal} date={date} /></div>
         <MealActionsMenu meal={meal} date={date} entries={entries} />
@@ -145,22 +176,34 @@ function MealSection({ meal, date, entries }: { meal: Meal; date: string; entrie
         <div className="text-center py-10 text-muted-foreground text-sm">No {meal} logged yet.</div>
       ) : (
         <div className="space-y-2">
-          {entries.map(f => (
-            <div key={f.id} className="bg-card border border-border rounded-xl p-3 flex items-center justify-between gap-3">
-              <button onClick={() => setEditing(f)} className="min-w-0 flex-1 text-left">
-                <div className="font-medium truncate flex items-center gap-1.5">
-                  {f.name}
-                  <Pencil className="h-3 w-3 text-muted-foreground opacity-60 shrink-0" />
-                </div>
-                <div className="text-xs text-muted-foreground tabular-nums">
-                  {Number(f.servings)} × · {Math.round(f.calories)} kcal · P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}
-                </div>
-              </button>
-              <button onClick={() => del.mutate(f.id)} className="p-2 text-muted-foreground hover:text-danger">
+          {entries.map(f => {
+            const t = formatFoodLogTime(f.logged_at);
+            return (
+            <div key={f.id} className="bg-card border border-border rounded-xl p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1 flex items-start gap-2">
+                <button type="button" onClick={() => setEditing(f)} className="min-w-0 flex-1 text-left">
+                  <div className="font-medium truncate flex items-center gap-1.5 min-w-0">
+                    <span className="truncate">{f.name}</span>
+                    <Pencil className="h-3 w-3 text-muted-foreground opacity-60 shrink-0" />
+                  </div>
+                  <div className="text-xs text-muted-foreground tabular-nums">
+                    {Number(f.servings)} × · {Math.round(f.calories)} kcal · P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTimeEdit(f)}
+                  aria-label="Edit meal time"
+                  className="shrink-0 text-sm font-medium tabular-nums text-muted-foreground hover:text-foreground underline decoration-dotted underline-offset-4 pt-0.5"
+                >
+                  {t || 'Set time'}
+                </button>
+              </div>
+              <button type="button" onClick={() => del.mutate(f.id)} className="p-2 text-muted-foreground hover:text-danger shrink-0">
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
-          ))}
+          );})}
           <div className="text-right text-xs text-muted-foreground pt-2 tabular-nums">
             Meal total: <b className="text-foreground">{Math.round(totals.calories)}</b> kcal · P{Math.round(totals.protein)} C{Math.round(totals.carbs)} F{Math.round(totals.fat)}
           </div>
@@ -168,7 +211,62 @@ function MealSection({ meal, date, entries }: { meal: Meal; date: string; entrie
       )}
 
       <EditEntryDialog entry={editing} onClose={() => setEditing(null)} />
+      <LoggedAtTimeDialog entry={timeEdit} onClose={() => setTimeEdit(null)} />
     </>
+  );
+}
+
+function LoggedAtTimeDialog({ entry, onClose }: { entry: any | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [time, setTime] = useState('12:00');
+  useEffect(() => {
+    if (entry) setTime(localTimeInputValueFromLoggedAt(entry.logged_at));
+  }, [entry]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!entry) return;
+      const logged_at = composeLoggedAtIso(entry.log_date, time);
+      const { error } = await supabase.from('food_log').update({ logged_at }).eq('id', entry.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      toast.success('Time updated');
+      onClose();
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  return (
+    <Dialog open={!!entry} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Meal time</DialogTitle></DialogHeader>
+        {entry && (
+          <div className="space-y-4">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              When did you eat this on{' '}
+              <span className="font-medium text-foreground">{new Date(entry.log_date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</span>
+              ? Adjust if you’re logging a past meal.
+            </p>
+            <div>
+              <label htmlFor="food-log-time" className="text-xs font-medium text-muted-foreground">Time</label>
+              <Input
+                id="food-log-time"
+                type="time"
+                value={time}
+                onChange={e => setTime(e.target.value)}
+                className="h-12 mt-1.5 text-base tabular-nums"
+              />
+            </div>
+            <Button className="w-full h-11 rounded-xl" onClick={() => save.mutate()} disabled={save.isPending}>
+              {save.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Save
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -252,11 +350,13 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
 
   const applyPreset = useMutation({
     mutationFn: async (preset: any) => {
+      const ts = new Date().toISOString();
       const rows = (preset.items as any[]).map(it => ({
         user_id: user!.id, log_date: date, meal,
         food_id: it.food_id ?? null, name: it.name,
         servings: it.servings, calories: it.calories,
         protein: it.protein, carbs: it.carbs, fat: it.fat, notes: it.notes ?? null,
+        logged_at: ts,
       }));
       const { error } = await supabase.from('food_log').insert(rows);
       if (error) throw error;
@@ -275,10 +375,12 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
       const { data, error } = await supabase.from('food_log').select('*').eq('user_id', user!.id).eq('log_date', fromDate).eq('meal', meal);
       if (error) throw error;
       if (!data || data.length === 0) throw new Error('Nothing to copy from that day');
+      const ts = new Date().toISOString();
       const rows = data.map(e => ({
         user_id: user!.id, log_date: date, meal,
         food_id: e.food_id, name: e.name, servings: e.servings,
         calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, notes: e.notes,
+        logged_at: ts,
       }));
       const { error: e2 } = await supabase.from('food_log').insert(rows);
       if (e2) throw e2;
@@ -453,6 +555,7 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
         carbs: picked.carbs * s,
         fat: picked.fat * s,
         notes: notes || null,
+        logged_at: new Date().toISOString(),
       });
       if (error) throw error;
     },
@@ -580,15 +683,17 @@ function CustomRow({ q, onPick }: { q: string; onPick: (f: FoodItem) => void }) 
   );
 }
 
-function ManualEntrySection({ date, entries }: { date: string; entries: any[] }) {
+function ManualEntrySection({ date, entries, dailyProteinTarget }: { date: string; entries: any[]; dailyProteinTarget: number }) {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const [timeEdit, setTimeEdit] = useState<any | null>(null);
   const [name, setName] = useState('');
   const [cals, setCals] = useState('');
   const [p, setP] = useState('');
   const [c, setC] = useState('');
   const [f, setF] = useState('');
   const totals = sumMacros(entries);
+  const proteinBarPct = Math.min(100, (totals.protein / Math.max(dailyProteinTarget, 1)) * 100);
 
   const add = useMutation({
     mutationFn: async () => {
@@ -604,6 +709,7 @@ function ManualEntrySection({ date, entries }: { date: string; entries: any[] })
         protein: +p || 0,
         carbs: +c || 0,
         fat: +f || 0,
+        logged_at: new Date().toISOString(),
       });
       if (error) throw error;
     },
@@ -628,6 +734,18 @@ function ManualEntrySection({ date, entries }: { date: string; entries: any[] })
 
   return (
     <>
+      <div className="mb-2 space-y-1">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold shrink-0">Protein</span>
+          <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[hsl(var(--macro-protein))] transition-[width]"
+              style={{ width: `${proteinBarPct}%` }}
+            />
+          </div>
+          <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{Math.round(totals.protein)}g</span>
+        </div>
+      </div>
       <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
         <div className="text-sm font-semibold">Quick macro entry</div>
         <Input placeholder="Label (optional)" value={name} onChange={e => setName(e.target.value)} className="h-10" />
@@ -658,24 +776,39 @@ function ManualEntrySection({ date, entries }: { date: string; entries: any[] })
         <div className="text-center py-6 text-muted-foreground text-sm">No manual entries yet.</div>
       ) : (
         <div className="space-y-2">
-          {entries.map(e => (
-            <div key={e.id} className="bg-card border border-border rounded-xl p-3 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-medium truncate">{e.name}</div>
-                <div className="text-xs text-muted-foreground tabular-nums">
-                  {Math.round(e.calories)} kcal · P{Math.round(e.protein)} C{Math.round(e.carbs)} F{Math.round(e.fat)}
+          {entries.map(e => {
+            const t = formatFoodLogTime(e.logged_at);
+            return (
+            <div key={e.id} className="bg-card border border-border rounded-xl p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1 flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium truncate flex items-center gap-1.5">
+                    <span className="truncate">{e.name}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground tabular-nums">
+                    {Math.round(e.calories)} kcal · P{Math.round(e.protein)} C{Math.round(e.carbs)} F{Math.round(e.fat)}
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setTimeEdit(e)}
+                  aria-label="Edit meal time"
+                  className="shrink-0 text-sm font-medium tabular-nums text-muted-foreground hover:text-foreground underline decoration-dotted underline-offset-4 pt-0.5"
+                >
+                  {t || 'Set time'}
+                </button>
               </div>
-              <button onClick={() => del.mutate(e.id)} className="p-2 text-muted-foreground hover:text-danger">
+              <button type="button" onClick={() => del.mutate(e.id)} className="p-2 text-muted-foreground hover:text-danger shrink-0">
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
-          ))}
+          );})}
           <div className="text-right text-xs text-muted-foreground pt-2 tabular-nums">
             Manual total: <b className="text-foreground">{Math.round(totals.calories)}</b> kcal · P{Math.round(totals.protein)} C{Math.round(totals.carbs)} F{Math.round(totals.fat)}
           </div>
         </div>
       )}
+      <LoggedAtTimeDialog entry={timeEdit} onClose={() => setTimeEdit(null)} />
     </>
   );
 }

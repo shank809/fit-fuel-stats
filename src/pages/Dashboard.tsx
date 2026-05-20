@@ -7,8 +7,10 @@ import DayStrip, { last7Days } from '@/components/DayStrip';
 import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
 import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/useDailyData';
 import { useExerciseTags } from '@/hooks/useExerciseTags';
-import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, BarChart3, CalendarRange } from 'lucide-react';
 import { todayISO, computeDynamicTargets, type WorkoutSetLike } from '@/lib/macros';
+import { addDaysISO } from '@/lib/dateRange';
+import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
 import DailyReport from '@/components/DailyReport';
 
 function formatDateLabel(iso: string) {
@@ -40,6 +42,8 @@ export default function Dashboard() {
 
   const { data: profile } = useProfile();
   const { data: foods = [] } = useFoodLog(date);
+  const prevDate = useMemo(() => addDaysISO(date, -1), [date]);
+  const { data: prevDayFoods = [] } = useFoodLog(prevDate);
   const { data: steps } = useStepsToday(date);
   const { data: workouts = [] } = useWorkoutsToday(date);
   const { data: tags = {} } = useExerciseTags();
@@ -71,6 +75,11 @@ export default function Dashboard() {
   const totals = sumMacros(foods as any);
   const needsSetup = !profile?.weight_kg || !profile?.height_cm || !profile?.age;
 
+  const fastingLabel = useMemo(
+    () => computeOvernightFastingWindow(prevDayFoods as any[], foods as any[]),
+    [prevDayFoods, foods],
+  );
+
   return (
     <div className="px-5">
       <PageHeader
@@ -79,6 +88,38 @@ export default function Dashboard() {
       />
 
       <DayStrip date={date} onChange={setDate} />
+
+      {fastingLabel && (
+        <p className="text-xs text-muted-foreground mb-4 text-center tabular-nums">
+          Fasting window: {fastingLabel}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2 mb-4">
+        <Link
+          to="/weekly-report"
+          className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-card active:scale-[0.99] transition hover:bg-secondary/60"
+        >
+          <div className="h-9 w-9 rounded-xl bg-accent/25 grid place-items-center shrink-0">
+            <BarChart3 className="h-4 w-4 text-accent-foreground" />
+          </div>
+          <div className="min-w-0 text-left">
+            <div className="text-xs font-semibold leading-tight">Weekly report</div>
+            <div className="text-[10px] text-muted-foreground leading-tight">Charts & trends</div>
+          </div>
+        </Link>
+        <Link
+          to="/history"
+          className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-card active:scale-[0.99] transition hover:bg-secondary/60"
+        >
+          <div className="h-9 w-9 rounded-xl bg-secondary grid place-items-center shrink-0">
+            <CalendarRange className="h-4 w-4 text-foreground" />
+          </div>
+          <div className="min-w-0 text-left">
+            <div className="text-xs font-semibold leading-tight">History</div>
+            <div className="text-[10px] text-muted-foreground leading-tight">Day-by-day totals</div>
+          </div>
+        </Link>
+      </div>
 
       {needsSetup && (
         <Link to="/settings" className="block mb-4 p-4 rounded-2xl bg-gradient-hero text-accent-foreground shadow-card">

@@ -181,6 +181,8 @@ export type Database = {
           carbs_target: number | null
           created_at: string
           display_name: string | null
+          eating_window_end: string | null
+          eating_window_start: string | null
           email: string | null
           fat_target: number | null
           goal: string | null
@@ -204,6 +206,8 @@ export type Database = {
           carbs_target?: number | null
           created_at?: string
           display_name?: string | null
+          eating_window_end?: string | null
+          eating_window_start?: string | null
           email?: string | null
           fat_target?: number | null
           goal?: string | null
@@ -227,6 +231,8 @@ export type Database = {
           carbs_target?: number | null
           created_at?: string
           display_name?: string | null
+          eating_window_end?: string | null
+          eating_window_start?: string | null
           email?: string | null
           fat_target?: number | null
           goal?: string | null

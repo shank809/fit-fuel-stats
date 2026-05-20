@@ -351,6 +351,7 @@ function RecipeDetail({ recipe, initialServings, onClose }: { recipe: Recipe; in
         protein: Math.round(ing.protein * servings * 10) / 10,
         carbs: Math.round(ing.carbs * servings * 10) / 10,
         fat: Math.round(ing.fat * servings * 10) / 10,
+        logged_at: new Date().toISOString(),
       }));
       const { error } = await supabase.from('food_log').insert(rows);
       if (error) throw error;
