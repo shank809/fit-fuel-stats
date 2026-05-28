@@ -4,7 +4,7 @@ import PageHeader from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { useProfile } from '@/hooks/useProfile';
+import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
 import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { sumMacros } from '@/hooks/useDailyData';
 import {
@@ -14,7 +14,6 @@ import {
 } from '@/lib/dateRange';
 import {
   computeDynamicTargets,
-  getEffectiveTargets,
   MUSCLE_LABEL,
   resolveMuscleGroup,
   todayISO,
@@ -22,6 +21,7 @@ import {
   type WorkoutSetLike,
 } from '@/lib/macros';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { AIWeeklySummary } from '@/components/AIWeeklySummary';
 import {
   Bar,
   BarChart,
@@ -474,6 +474,21 @@ export default function WeeklyReport() {
           </div>
         )}
       </ChartCard>
+
+      {data && (
+        <AIWeeklySummary
+          weekStart={data.start}
+          weekEnd={data.end}
+          weeklyData={{
+            dailyCalories: dailyRows.map(r => Math.round(r.calories)),
+            dailyProtein: dailyRows.map(r => Math.round(r.protein)),
+            dailySteps: dailyRows.map(r => stepMap.get(r.date) || 0),
+            workoutCount: stats?.workoutsThis || 0,
+            volumeByMuscle: muscleBarThis.reduce((acc, m) => ({ ...acc, [m.name]: m.volume }), {}),
+            avgRecoveryScore: null,
+          }}
+        />
+      )}
     </div>
   );
 }

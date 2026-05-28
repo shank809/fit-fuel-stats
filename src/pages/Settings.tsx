@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ACTIVITY_LABEL, computeTargets, todayISO } from '@/lib/macros';
 import { toast } from 'sonner';
-import { LogOut, Loader2, Scale } from 'lucide-react';
+import { LogOut, Loader as Loader2, Scale, Cpu, Eye, EyeOff } from 'lucide-react';
 
 export default function Settings() {
   const { signOut, user } = useAuth();
@@ -19,6 +19,7 @@ export default function Settings() {
   const qc = useQueryClient();
   const [form, setForm] = useState<any>({});
   const [bw, setBw] = useState<string>('');
+  const [showApiKey, setShowApiKey] = useState(false);
 
   useEffect(() => { if (profile) setForm(profile); }, [profile]);
 
@@ -51,6 +52,7 @@ export default function Settings() {
         rest_protein_target: form.rest_protein_target ? Number(form.rest_protein_target) : null,
         rest_carbs_target: form.rest_carbs_target ? Number(form.rest_carbs_target) : null,
         rest_fat_target: form.rest_fat_target ? Number(form.rest_fat_target) : null,
+        nvidia_api_key: form.nvidia_api_key || null,
       };
       const { error } = await supabase.from('profiles').update(payload).eq('id', user!.id);
       if (error) throw error;
@@ -183,6 +185,33 @@ export default function Settings() {
             </div>
           </div>
         )}
+      </section>
+
+      {/* NVIDIA API Key Section */}
+      <section className="bg-card border border-border rounded-2xl p-5 shadow-card mt-4">
+        <h2 className="font-semibold flex items-center gap-2 mb-2"><Cpu className="h-4 w-4" /> AI Coaching</h2>
+        <p className="text-xs text-muted-foreground mb-3">
+          Add your NVIDIA NIM API key (starts with nvapi-) to enable AI-powered daily coaching.
+        </p>
+        <div className="relative">
+          <Input
+            type={showApiKey ? 'text' : 'password'}
+            placeholder="nvapi-..."
+            value={form.nvidia_api_key ?? ''}
+            onChange={e => setForm({...form, nvidia_api_key: e.target.value})}
+            className="pr-10"
+          />
+          <button
+            type="button"
+            onClick={() => setShowApiKey(!showApiKey)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          >
+            {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
+        <p className="text-[10px] text-muted-foreground mt-2">
+          Get your key from <a href="https://build.nvidia.com" target="_blank" rel="noopener noreferrer" className="underline">build.nvidia.com</a>
+        </p>
       </section>
 
       <section className="bg-card border border-border rounded-2xl p-5 shadow-card mt-4">

@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
+import { DateProvider } from "@/contexts/DateContext";
 import RequireAuth from "@/components/RequireAuth";
 import AppLayout from "@/components/AppLayout";
 import Dashboard from "./pages/Dashboard";
@@ -30,22 +31,24 @@ const App = () => (
       <Sonner position="top-center" />
       <BrowserRouter>
         <AuthProvider>
-          <Routes>
-            <Route path="/auth" element={<Auth />} />
-            <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/food" element={<Food />} />
-              <Route path="/workouts" element={<Workouts />} />
-              <Route path="/workouts/new" element={<NewWorkout />} />
-              <Route path="/steps" element={<Steps />} />
-              <Route path="/report" element={<Report />} />
-              <Route path="/history" element={<History />} />
-              <Route path="/weekly-report" element={<WeeklyReport />} />
-              <Route path="/recipes" element={<Recipes />} />
-              <Route path="/settings" element={<Settings />} />
-            </Route>
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <DateProvider>
+            <Routes>
+              <Route path="/auth" element={<Auth />} />
+              <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/food" element={<Food />} />
+                <Route path="/workouts" element={<Workouts />} />
+                <Route path="/workouts/new" element={<NewWorkout />} />
+                <Route path="/steps" element={<Steps />} />
+                <Route path="/report" element={<Report />} />
+                <Route path="/history" element={<History />} />
+                <Route path="/weekly-report" element={<WeeklyReport />} />
+                <Route path="/recipes" element={<Recipes />} />
+                <Route path="/settings" element={<Settings />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </DateProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

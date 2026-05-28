@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import PageHeader from '@/components/PageHeader';
 import CalorieRing from '@/components/CalorieRing';
 import MacroBar from '@/components/MacroBar';
@@ -7,22 +7,28 @@ import DayStrip, { last7Days } from '@/components/DayStrip';
 import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
 import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/useDailyData';
 import { useExerciseTags } from '@/hooks/useExerciseTags';
-import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, BarChart3, CalendarRange } from 'lucide-react';
+import { useDate } from '@/contexts/DateContext';
+import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, ChartBar as BarChart3, CalendarRange, Clock } from 'lucide-react';
 import { todayISO, computeDynamicTargets, type WorkoutSetLike } from '@/lib/macros';
 import { addDaysISO } from '@/lib/dateRange';
 import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
 import DailyReport from '@/components/DailyReport';
+import { AICoaching } from '@/components/AICoaching';
+import { RecoveryIndicator } from '@/components/RecoveryIndicator';
+import { TrainingLoadMap } from '@/components/TrainingLoadMap';
+import { useRecoveryScore } from '@/hooks/useRecovery';
+import { useTrainingLoad } from '@/hooks/useTrainingLoad';
 
 function formatDateLabel(iso: string) {
   const d = new Date(iso + 'T00:00:00');
   const today = todayISO();
-  if (iso === today) return `Today · ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  if (iso === today) return `Today - ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
   return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
 export default function Dashboard() {
   const today = todayISO();
-  const [date, setDate] = useState(today);
+  const { selectedDate: date, setSelectedDate: setDate } = useDate();
   const days = useMemo(() => last7Days(), []);
   const idx = days.indexOf(date);
   const canPrev = idx > 0;
@@ -249,6 +255,29 @@ export default function Dashboard() {
         </Link>
       </div>
 
+      {/* Recovery Score Section */}
+      <div className="mt-4">
+        <RecoveryIndicatorSection date={date} />
+      </div>
+
+      {/* Training Load Section */}
+      <div className="mt-4">
+        <TrainingLoadSection date={date} />
+      </div>
+
+      {/* AI Coaching Section */}
+      <div className="mt-4">
+        <AICoaching
+          foods={foods as any[]}
+          workouts={workouts as any[]}
+          steps={stepCount}
+          targets={targets}
+          tags={tags}
+          recoveryScore={null}
+          date={date}
+        />
+      </div>
+
       <div className="grid grid-cols-2 gap-3 mt-3">
         <Link to="/food" className="flex items-center justify-center gap-2 h-12 rounded-2xl bg-foreground text-background font-medium shadow-card active:scale-95 transition">
           <Plus className="h-4 w-4" /> Food
@@ -325,4 +354,16 @@ function Row({ label, value, sub, bold, accent }: { label: string; value: string
       <div className={`tabular-nums shrink-0 ${bold ? 'font-bold' : 'font-medium'}`}>{value}</div>
     </div>
   );
+}
+
+function RecoveryIndicatorSection({ date }: { date: string }) {
+  const { data: recovery, isLoading } = useRecoveryScore(date);
+  if (isLoading || !recovery) return null;
+  return <RecoveryIndicator result={recovery} />;
+}
+
+function TrainingLoadSection({ date }: { date: string }) {
+  const { data: loads, isLoading } = useTrainingLoad(date);
+  if (isLoading || loads.length === 0) return null;
+  return <TrainingLoadMap loads={loads} />;
 }

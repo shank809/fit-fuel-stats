@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useProfile } from '@/hooks/useProfile';
+import { useDate } from '@/contexts/DateContext';
 import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
 import { todayISO } from '@/lib/macros';
 import { toast } from 'sonner';
@@ -16,7 +17,7 @@ export default function Steps() {
   const { user } = useAuth();
   const { data: profile } = useProfile();
   const qc = useQueryClient();
-  const [date, setDate] = useState<string>(todayISO());
+  const { selectedDate: date, setSelectedDate: setDate } = useDate();
   const [val, setVal] = useState('');
 
   const { data: dayData } = useQuery({

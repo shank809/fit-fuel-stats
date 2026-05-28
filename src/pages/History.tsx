@@ -82,14 +82,53 @@ export default function History() {
     }
     return days.map(date => {
       const macros = sumMacros(foodsByDate.get(date) ?? []);
+      const hasWorkout = volMap.has(date);
       return {
         date,
         ...macros,
         steps: stepMap.get(date) ?? 0,
         volume: volMap.get(date) ?? 0,
+        hasWorkout,
       };
     });
   }, [data, days]);
+
+  const personalBests = useMemo(() => {
+    if (!data || rows.length === 0) return null;
+
+    const bestProteinDay = rows.reduce((best, r) =>
+      r.protein > (best?.protein || 0) ? r : best, null as { date: string; protein: number } | null);
+
+    const bestVolumeDay = rows.reduce((best, r) =>
+      r.volume > (best?.volume || 0) ? r : best, null as { date: string; volume: number } | null);
+
+    const bestStepsDay = rows.reduce((best, r) =>
+      r.steps > (best?.steps || 0) ? r : best, null as { date: string; steps: number } | null);
+
+    let longestStreak = 0;
+    let currentStreak = 0;
+    let streakEnd: string | null = null;
+    const sortedAsc = [...rows].sort((a, b) => a.date.localeCompare(b.date));
+    for (const r of sortedAsc) {
+      if (r.hasWorkout) {
+        currentStreak += 1;
+        if (currentStreak > longestStreak) {
+          longestStreak = currentStreak;
+          streakEnd = r.date;
+        }
+      } else {
+        currentStreak = 0;
+      }
+    }
+
+    return {
+      bestProteinDay,
+      bestVolumeDay,
+      bestStepsDay,
+      longestStreak,
+      streakEnd,
+    };
+  }, [data, rows]);
 
   return (
     <div className="px-5 pb-8">
@@ -114,6 +153,52 @@ export default function History() {
       <p className="text-xs text-muted-foreground mb-3">
         {from === '2000-01-01' ? 'All logged days' : `${from} → ${to}`} · {rows.length} day{rows.length === 1 ? '' : 's'}
       </p>
+
+      {personalBests && (
+        <section className="bg-card border border-border rounded-2xl p-4 shadow-card mb-4">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Personal Bests</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {personalBests.bestProteinDay && personalBests.bestProteinDay.protein > 0 && (
+              <div className="rounded-xl border border-border/80 p-3 bg-secondary/30">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Highest Protein</div>
+                <div className="text-xl font-bold tabular-nums">{Math.round(personalBests.bestProteinDay.protein)}g</div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  {new Date(personalBests.bestProteinDay.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                </div>
+              </div>
+            )}
+            {personalBests.bestVolumeDay && personalBests.bestVolumeDay.volume > 0 && (
+              <div className="rounded-xl border border-border/80 p-3 bg-secondary/30">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Highest Volume</div>
+                <div className="text-xl font-bold tabular-nums">{Math.round(personalBests.bestVolumeDay.volume).toLocaleString()}</div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  {new Date(personalBests.bestVolumeDay.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                </div>
+              </div>
+            )}
+            {personalBests.bestStepsDay && personalBests.bestStepsDay.steps > 0 && (
+              <div className="rounded-xl border border-border/80 p-3 bg-secondary/30">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Highest Steps</div>
+                <div className="text-xl font-bold tabular-nums">{personalBests.bestStepsDay.steps.toLocaleString()}</div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  {new Date(personalBests.bestStepsDay.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                </div>
+              </div>
+            )}
+            {personalBests.longestStreak > 0 && (
+              <div className="rounded-xl border border-border/80 p-3 bg-secondary/30">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Longest Streak</div>
+                <div className="text-xl font-bold tabular-nums">{personalBests.longestStreak} day{personalBests.longestStreak === 1 ? '' : 's'}</div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  {personalBests.streakEnd
+                    ? `Ended ${new Date(personalBests.streakEnd + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                    : 'Active'}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {isLoading ? (
         <div className="text-muted-foreground text-sm py-12">Loading…</div>

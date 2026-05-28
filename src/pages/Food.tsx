@@ -4,13 +4,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogHeader } from '@/components/ui/dialog';
-import { Plus, Search, X, Loader2, Trash2, Sparkles, Bookmark, Copy, MoreVertical, Pencil, BadgeCheck } from 'lucide-react';
+import { Plus, Search, X, Loader as Loader2, Trash2, Sparkles, Bookmark, Copy, MoveVertical as MoreVertical, Pencil, BadgeCheck } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { todayISO } from '@/lib/macros';
 import { useFoodLog, useWorkoutsToday, sumMacros } from '@/hooks/useDailyData';
+import { useDate } from '@/contexts/DateContext';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
@@ -63,7 +64,7 @@ function loggedAtSort(a: { logged_at?: string }, b: { logged_at?: string }) {
 
 export default function Food() {
   const [meal, setMeal] = useState<Meal>(currentMealGuess());
-  const [date, setDate] = useState<string>(todayISO());
+  const { selectedDate: date, setSelectedDate: setDate } = useDate();
   const { data: profile } = useProfile();
   const { data: foods = [] } = useFoodLog(date);
   const { data: dayWorkouts = [] } = useWorkoutsToday(date);
@@ -324,11 +325,12 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
   const [copyDialog, setCopyDialog] = useState(false);
   const [presetName, setPresetName] = useState('');
 
+  // Fetch all user presets (not filtered by meal - available for all sections)
   const { data: presets = [] } = useQuery({
-    queryKey: ['meal_presets', user?.id, meal],
+    queryKey: ['meal_presets', user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data } = await supabase.from('meal_presets').select('*').eq('user_id', user!.id).eq('meal', meal).order('created_at', { ascending: false });
+      const { data } = await supabase.from('meal_presets').select('*').eq('user_id', user!.id).order('created_at', { ascending: false });
       return data ?? [];
     },
   });
@@ -341,7 +343,14 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
         calories: Number(e.calories), protein: Number(e.protein), carbs: Number(e.carbs), fat: Number(e.fat),
         food_id: e.food_id ?? null, notes: e.notes ?? null,
       }));
-      const { error } = await supabase.from('meal_presets').insert({ user_id: user!.id, name: presetName.trim(), meal, items });
+      // Store with source_meal for reference, but meal is nullable so it can be used anywhere
+      const { error } = await supabase.from('meal_presets').insert({
+        user_id: user!.id,
+        name: presetName.trim(),
+        meal: null, // Make available for all sections
+        source_meal: meal, // Track where it was originally saved from
+        items
+      });
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['meal_presets'] }); setPresetDialog(false); setPresetName(''); toast.success('Preset saved'); },
@@ -408,8 +417,12 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
           {presets.length > 0 && <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">Apply preset</DropdownMenuLabel>}
           {presets.map((p: any) => (
             <DropdownMenuItem key={p.id} className="flex items-center justify-between gap-2" onSelect={(e) => { e.preventDefault(); applyPreset.mutate(p); }}>
-              <span className="truncate flex-1">{p.name} <span className="text-xs text-muted-foreground">({(p.items as any[]).length})</span></span>
-              <button onClick={(e) => { e.stopPropagation(); deletePreset.mutate(p.id); }} className="p-1 text-muted-foreground hover:text-danger">
+              <span className="truncate flex-1">
+                {p.name}
+                {p.source_meal && <span className="text-xs text-muted-foreground ml-1">({p.source_meal})</span>}
+                <span className="text-xs text-muted-foreground ml-1">({(p.items as any[]).length})</span>
+              </span>
+              <button onClick={(e) => { e.stopPropagation(); deletePreset.mutate(p.id); }} className="p-1 text-muted-foreground hover:text-destructive">
                 <Trash2 className="h-3 w-3" />
               </button>
             </DropdownMenuItem>
@@ -455,6 +468,17 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
 
   useEffect(() => { const t = setTimeout(() => setDebouncedQ(q), 300); return () => clearTimeout(t); }, [q]);
 
+  // Fetch user's personal food library
+  const { data: userFoods = [] } = useQuery({
+    queryKey: ['user_foods', user?.id],
+    enabled: open && !!user,
+    queryFn: async () => {
+      const { data } = await supabase.from('user_foods').select('*').eq('user_id', user!.id).order('times_used', { ascending: false }).limit(50);
+      return (data ?? []) as FoodItem[];
+    },
+  });
+
+  // Fetch foods the user has logged before (for green tick indicator)
   const { data: loggedSet } = useQuery({
     queryKey: ['logged_food_ids', user?.id],
     enabled: open && !!user,
@@ -526,23 +550,56 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
     onError: (e: any) => toast.error(e.message ?? 'AI estimate failed'),
   });
 
+  // Delete from user_foods library
+  const deleteUserFood = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('user_foods').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['user_foods'] });
+      toast.success('Removed from your library');
+    },
+  });
+
   const add = useMutation({
     mutationFn: async () => {
       if (!picked) throw new Error('Pick a food');
       const s = Number(servings) || 1;
       let foodId: string | undefined = picked.id;
-      if (!foodId && (picked.source === 'openfoodfacts' || picked.source === 'ai')) {
-        // save to library so it shows up next time
-        const { data, error } = await supabase.from('foods').insert({
+
+      // Save custom/user foods to user_foods table
+      if (!foodId && (picked.source === 'openfoodfacts' || picked.source === 'ai' || picked.source === 'custom')) {
+        // Save to both foods table (for global library) and user_foods (for personal library with tracking)
+        const { data: foodData, error: foodError } = await supabase.from('foods').insert({
           user_id: user!.id,
           name: picked.name, brand: picked.brand,
           serving_label: picked.serving_label,
           calories: picked.calories, protein: picked.protein, carbs: picked.carbs, fat: picked.fat,
           source: picked.source, external_id: picked.external_id,
         }).select('id').single();
-        if (error) throw error;
-        foodId = data.id;
+        if (foodError) throw foodError;
+        foodId = foodData.id;
+
+        // Also save to user_foods for personal tracking
+        await supabase.from('user_foods').upsert({
+          user_id: user!.id,
+          name: picked.name,
+          brand: picked.brand,
+          serving_label: picked.serving_label,
+          calories: picked.calories,
+          protein: picked.protein,
+          carbs: picked.carbs,
+          fat: picked.fat,
+          times_used: 1,
+        }, { onConflict: 'user_id,name' });
       }
+
+      // Update times_used if from user_foods
+      if (picked.source === 'user_food') {
+        await supabase.rpc('increment_user_food_usage', { food_id: picked.id });
+      }
+
       const { error } = await supabase.from('food_log').insert({
         user_id: user!.id,
         log_date: date,
@@ -562,6 +619,7 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
     onSuccess: () => {
       toast.success(`Added to ${meal}`);
       qc.invalidateQueries({ queryKey: ['food_log'] });
+      qc.invalidateQueries({ queryKey: ['user_foods'] });
       setOpen(false); setPicked(null); setQ(''); setServings('1'); setNotes('');
     },
     onError: (e: any) => toast.error(e.message),
@@ -581,9 +639,41 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
           <>
             <div className="p-4 pb-2 relative">
               <Search className="h-4 w-4 absolute left-7 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search foods…" className="pl-9 h-11" autoFocus />
+              <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search foods..." className="pl-9 h-11" autoFocus />
             </div>
             <div className="overflow-y-auto px-2 pb-4 space-y-1 flex-1">
+              {/* User's personal library - shown first with green tick */}
+              {userFoods.length > 0 && !debouncedQ && (
+                <>
+                  <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Your Library</div>
+                  {userFoods.slice(0, 10).map(f => (
+                    <FoodRow
+                      key={f.id}
+                      f={{ ...f, source: 'user_food' }}
+                      onPick={setPicked}
+                      logged={true}
+                      onDelete={() => deleteUserFood.mutate(f.id!)}
+                    />
+                  ))}
+                </>
+              )}
+
+              {/* User foods matching search */}
+              {userFoods.length > 0 && debouncedQ && userFoods.some(f => f.name.toLowerCase().includes(debouncedQ.toLowerCase())) && (
+                <>
+                  <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Your Library</div>
+                  {userFoods.filter(f => f.name.toLowerCase().includes(debouncedQ.toLowerCase())).slice(0, 5).map(f => (
+                    <FoodRow
+                      key={f.id}
+                      f={{ ...f, source: 'user_food' }}
+                      onPick={setPicked}
+                      logged={true}
+                      onDelete={() => deleteUserFood.mutate(f.id!)}
+                    />
+                  ))}
+                </>
+              )}
+
               {seedResults.length > 0 && (
                 <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Library</div>
               )}
@@ -597,12 +687,12 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
                 >
                   {estimateAI.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-primary" />}
                   <span className="flex-1 truncate">
-                    {estimateAI.isPending ? 'Estimating…' : <>Estimate <b>"{q}"</b> with AI</>}
+                    {estimateAI.isPending ? 'Estimating...' : <>Estimate <b>"{q}"</b> with AI</>}
                   </span>
                 </button>
               )}
               {offResults.length > 0 && (
-                <div className="px-2 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Open Food Facts · 🇦🇺 Australia</div>
+                <div className="px-2 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Open Food Facts - AU</div>
               )}
               {offResults.map((f, i) => <FoodRow key={'off'+i} f={f} onPick={setPicked} />)}
             </div>
@@ -633,23 +723,34 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
   );
 }
 
-function FoodRow({ f, onPick, logged }: { f: FoodItem; onPick: (f: FoodItem) => void; logged?: boolean }) {
+function FoodRow({ f, onPick, logged, onDelete }: { f: FoodItem; onPick: (f: FoodItem) => void; logged?: boolean; onDelete?: () => void }) {
   return (
-    <button onClick={() => onPick(f)} className="w-full text-left p-3 rounded-xl hover:bg-secondary transition flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <div className="font-medium truncate text-sm flex items-center gap-1.5">
-          <span className="truncate">{f.name}</span>
-          {logged && <BadgeCheck className="h-3.5 w-3.5 text-success shrink-0" aria-label="Logged before" />}
+    <div className="relative group">
+      <button onClick={() => onPick(f)} className="w-full text-left p-3 rounded-xl hover:bg-secondary transition flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-medium truncate text-sm flex items-center gap-1.5">
+            <span className="truncate">{f.name}</span>
+            {logged && <BadgeCheck className="h-3.5 w-3.5 text-success shrink-0" aria-label="Logged before" />}
+          </div>
+          <div className="text-[11px] text-muted-foreground truncate">
+            {f.brand ? `${f.brand} - ` : ''}{f.serving_label}
+          </div>
         </div>
-        <div className="text-[11px] text-muted-foreground truncate">
-          {f.brand ? `${f.brand} · ` : ''}{f.serving_label}
+        <div className="text-right shrink-0">
+          <div className="text-sm font-semibold tabular-nums">{Math.round(f.calories)}</div>
+          <div className="text-[10px] text-muted-foreground tabular-nums">P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}</div>
         </div>
-      </div>
-      <div className="text-right shrink-0">
-        <div className="text-sm font-semibold tabular-nums">{Math.round(f.calories)}</div>
-        <div className="text-[10px] text-muted-foreground tabular-nums">P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}</div>
-      </div>
-    </button>
+      </button>
+      {onDelete && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onDelete(); }}
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-secondary/80 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition"
+          aria-label="Remove from library"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
   );
 }
 
