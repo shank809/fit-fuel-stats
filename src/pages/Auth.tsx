@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Loader2, Activity } from 'lucide-react';
+import { Loader as Loader2, Activity } from 'lucide-react';
 
 export default function Auth() {
   const { user, loading } = useAuth();
@@ -15,9 +15,30 @@ export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   if (loading) return null;
   if (user) return <Navigate to="/" replace />;
+
+  async function handleResetPassword() {
+    if (!email) {
+      toast.error('Please enter your email address');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth`,
+      });
+      if (error) throw error;
+      setResetSent(true);
+      toast.success('Password reset email sent — check your inbox');
+    } catch (err: any) {
+      toast.error(err.message ?? 'Failed to send reset email');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -64,7 +85,22 @@ export default function Auth() {
             {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {mode === 'signin' ? 'Sign in' : 'Create account'}
           </Button>
-          <button type="button" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')} className="text-sm text-muted-foreground hover:text-foreground w-full text-center">
+          {mode === 'signin' && !resetSent && (
+            <button
+              type="button"
+              onClick={handleResetPassword}
+              disabled={busy}
+              className="text-sm text-muted-foreground hover:text-foreground w-full text-center"
+            >
+              Forgot password?
+            </button>
+          )}
+          {resetSent && (
+            <p className="text-sm text-muted-foreground text-center">
+              Check your email for a password reset link
+            </p>
+          )}
+          <button type="button" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setResetSent(false); }} className="text-sm text-muted-foreground hover:text-foreground w-full text-center">
             {mode === 'signin' ? "No account? Sign up" : 'Have an account? Sign in'}
           </button>
         </form>
