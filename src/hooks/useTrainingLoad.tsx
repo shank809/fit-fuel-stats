@@ -19,7 +19,10 @@ export function useTrainingLoad(date: string): {
   const { data, isLoading } = useQuery({
     queryKey: ['training_load', user?.id, last7Start, date],
     enabled: !!user,
+    staleTime: 60_000,
+    retry: 1,
     queryFn: async () => {
+      try {
       // Fetch workout sets for last 28 days
       const { data: workouts, error: workoutsError } = await supabase
         .from('workouts')
@@ -71,6 +74,10 @@ export function useTrainingLoad(date: string): {
       }
 
       return calculateTrainingLoad(last7Days, last28Days, tags);
+      } catch (error) {
+        console.error('Training load calculation error:', error);
+        return [];
+      }
     },
   });
 

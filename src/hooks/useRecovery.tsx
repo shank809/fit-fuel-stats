@@ -22,7 +22,10 @@ export function useRecoveryScore(date: string): {
   const { data, isLoading } = useQuery({
     queryKey: ['recovery_score', user?.id, yesterday, dayBefore],
     enabled: !!user && !!profile,
+    staleTime: 60_000,
+    retry: 1,
     queryFn: async () => {
+      try {
       // Fetch foods and workouts for yesterday
       const [yesterdayFoods, dayBeforeFoods, last3DaysWorkouts, last7DaysFood] = await Promise.all([
         supabase.from('food_log').select('*').eq('user_id', user!.id).eq('log_date', yesterday),
@@ -101,6 +104,10 @@ export function useRecoveryScore(date: string): {
       };
 
       return calculateRecoveryScore(inputs);
+      } catch (error) {
+        console.error('Recovery score calculation error:', error);
+        return null;
+      }
     },
   });
 
