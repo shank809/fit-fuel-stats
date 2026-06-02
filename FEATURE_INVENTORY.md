@@ -1,0 +1,428 @@
+# FitTrack - Complete Feature Inventory
+
+**Generated:** June 2, 2026  
+**App Version:** 0.0.0  
+**Status:** In Development
+
+---
+
+## ALREADY BUILT & DEPLOYED
+
+### Core Authentication
+- Email/password authentication via Supabase Auth
+- User registration and login flows
+- Protected routes with RequireAuth component
+- Session management
+
+### Profile Management
+- User profile setup (name, age, sex, height, weight)
+- Activity level and fitness goals configuration
+- Macro targets (protein, carbs, fat, calories)
+- Rest day vs training day targets
+- Step goals and eating window configuration
+- NVIDIA API key storage (encrypted)
+
+### Food & Nutrition Tracking
+- **Meal logging** with timestamps (breakfast, lunch, dinner, snacks, manual)
+- **Meal timestamps** - logged_at stored on every food entry, shows time next to each item
+- **Macro tracking** - protein, carbs, fat, calories per meal
+- **Food database** - custom foods and integration with external food APIs
+- **Meal presets** - save recurring meals
+- **Food estimation** - AI-powered food recognition via NVIDIA NIM (estimate-food edge function)
+- **Search functionality** - find foods by name
+
+### Nutrition Analysis
+- **Intermittent fasting window** - auto-calculates from last meal previous night to first meal today
+- **Eating window warnings** - amber flag if meal outside set window
+- **Protein distribution analysis** - flags gaps over 5 hours between protein meals
+- **Meal distribution patterns** - flags if dinner exceeds 45% of daily calories
+- **Post-workout protein timing** - flags if no protein within 2 hours of workout
+- **Macro targets vs consumed** - visual displays and accuracy tracking
+- Daily calorie/macro summaries
+
+### Workout Tracking
+- **Workout logging** - exercise name, sets, reps, weight
+- **Muscle group tagging** - 13+ predefined muscle groups
+- **Custom exercise tags** - users can create custom muscle group mappings
+- **Workout history** - view past workouts by date
+- **Duration and notes** - log workout duration and add notes
+- **Workout totals** - calculate total volume per session
+
+### Steps & Activity
+- Daily step logging
+- Step goals vs actual
+- Activity streak tracking
+- Step history
+
+### Bodyweight & Progress
+- Bodyweight logging
+- Historical weight tracking
+- Progress visualization
+
+### Dashboard
+- Daily summary cards
+- Macro ring visualization (calorie, protein, carbs, fat)
+- Step counter
+- Current date display
+- Quick navigation to all features
+- Recovery score display (calculated from logged data)
+
+### Reports & Analytics
+- **History page** - 7-day view with:
+  - Daily calories vs target (line chart)
+  - Average protein per day
+  - Training consistency percentage
+  - Scrollable daily summaries
+- **Weekly Report page** - shows:
+  - Weekly stats and totals
+  - Training metrics
+  - Nutrition consistency
+  - Week navigation
+- **Report page** - comprehensive data views
+
+### UI Components & Design
+- Modern shadcn/ui component library
+- Responsive design for mobile and desktop
+- Dark/light theme support
+- Toast notifications
+- Dialog/modal interactions
+- Form validation with React Hook Form
+- Tailwind CSS styling
+
+### Database Tables (Supabase)
+- `profiles` - user account settings
+- `food_log` - daily food entries with timestamps
+- `foods` - food database with macros
+- `workouts` - workout sessions
+- `workout_sets` - individual sets data
+- `steps_log` - daily step counts
+- `bodyweight_log` - weight tracking
+- `user_exercise_tags` - custom muscle group mappings
+- `meal_presets` - saved meal combinations
+- `recipes` - seeded with 30+ recipes (Indian & Australian vegetarian)
+- `user_foods` - personal food library
+- `daily_checkin` - self-reported recovery data (NEW)
+
+### Edge Functions
+- `estimate-food` - NVIDIA NIM API integration for AI food recognition
+
+### Security
+- Row Level Security (RLS) enabled on all tables
+- Authentication-based data access policies
+- User data isolation
+
+---
+
+## NEWLY IMPLEMENTED (This Session)
+
+### Recovery Score (Prompt 1) - PARTIAL
+**Status:** Foundation built, UI component pending
+
+#### Database
+- ✅ Created `daily_checkin` table with RLS policies
+  - Fields: sleep_hours, sleep_quality, soreness_level, energy_level, stress_level, hydration
+  - User-specific checkins per date
+
+#### Backend Logic
+- ✅ Enhanced `useRecoveryScore` hook to calculate combined score
+  - Calculates self-reported score from checkin data
+  - Combines with calculated score (from logged data)
+  - Returns separate scores and combined average
+
+#### Self-Reported Score Calculation
+- Sleep 7+ hours + quality 4+: +2
+- Sleep under 6 hours: -2
+- Sleep quality 1-2: -1
+- Soreness 4-5: -2
+- Soreness 1-2: +1
+- Energy 4-5: +1
+- Energy 1-2: -1
+- Stress 4-5: -2
+- Hydration yes: +0.5
+- Score range: 1-10
+
+#### Calculated Score Factors
+- Hit over 90% protein target yesterday: +2
+- Hit 85-110% calorie target yesterday: +2
+- Under-fueled (< 1,800 cal in 2 days): -2
+- Trained same muscle group back-to-back: -3
+- 3+ consecutive training days: -2
+- Over 12,000 steps yesterday: +1
+- No workout in last 3 days: -1
+
+#### Hook Created
+- ✅ `useDailyCheckin` - save/fetch daily checkin data
+- ✅ `useRecoveryScore` - calculate combined recovery score
+
+**STILL NEEDED:**
+- Recovery card UI component on Dashboard
+- Daily check-in form (collapsible card with 5 sliders + toggle)
+- Color-coded ring display (1-4 red, 5-7 amber, 8-10 green)
+- Separation display (calculated vs self-reported scores)
+
+---
+
+## NOT YET IMPLEMENTED
+
+### Prompt 2 - Training Load Tracker
+**Status:** PENDING
+- Muscle contribution mapping for 15 exercises
+- RPE-based volume weighting formula
+- 7-day acute load calculation
+- 28-day chronic load calculation
+- Acute:chronic ratio display (1.3+ red zone)
+- AI insight templates based on ratios
+- Dedicated Training Load page
+
+### Prompt 3 - Extended History
+**Status:** PENDING
+- Date range selector (30 days, 3 months, 6 months, all time)
+- Monthly averages reporting
+- Personal bests section
+- Extended data queries and visualization
+
+### Prompt 4 - Weekly Report
+**Status:** PENDING
+- Week-on-week comparison charts
+- 5 recharts visualizations
+- Best/worst nutrition day analysis
+- AI-powered weekly summary (NVIDIA NIM)
+- 24-hour cache implementation
+
+### Prompt 5 - NVIDIA NIM Daily Coaching
+**Status:** PENDING
+- "Get Coaching" button on Dashboard
+- AI-powered daily report with 4 sections:
+  - RECOVERY (1-10 score + reason)
+  - TODAY (nutrition & training assessment)
+  - TOMORROW (3 actionable recommendations)
+  - RECIPE (1 specific meal suggestion)
+- 30-minute response cache
+- Settings integration for API key management
+
+### Prompt 6 - Global Date Selection
+**Status:** PENDING
+- Global date context across all pages
+- Persistent date selection (doesn't reset when switching tabs)
+- DateContext provider wrapping entire app
+
+### Prompt 7 - Preset Meals Fix
+**Status:** PENDING
+- Make presets available in all meal sections
+- Add reference label showing original section
+- Remove section-based restrictions
+
+### Prompt 8 - Custom Foods
+**Status:** PENDING
+- Green tick for previously logged foods
+- Custom food personal library with save functionality
+- Delete functionality with confirmation
+- Most-used foods appear first
+- times_used counter increment system
+
+### Prompt 9 - Training Calendar
+**Status:** PENDING
+- Monthly calendar view in Workout tab
+- Color-coded days (high/low volume)
+- Session count per week
+- Bottom sheet with workout details on tap
+- Monthly stats below calendar
+- Month navigation (limited to current)
+
+### Prompt 10 - Manual Time Editing
+**Status:** PENDING
+- Tap timestamp to edit food log times
+- Time picker UI
+- Retroactive meal logging support
+
+### Prompt 11 - Recipe Suggester
+**Status:** PENDING
+- 30+ recipes seeded (DONE - in DB)
+- Smart filter engine based on:
+  - Remaining macro gaps
+  - Category caps (soy, eggs, dairy, nuts, legumes)
+  - Macro targets
+- Recipe detail view with ingredients and methods
+- Log directly to food diary
+- Scaling by servings
+- User-created recipes
+
+### Prompt 12 - Hevy Auto-Sync
+**Status:** PENDING
+- Hevy API integration
+- Settings section for API key management
+- Auto-sync on app open
+- Import confirmation UI
+- Sync status display
+- Notification badge for new workouts
+
+---
+
+## TECHNOLOGY STACK
+
+### Frontend
+- **Framework:** React 18.3.1
+- **Build Tool:** Vite 5.4.19
+- **Language:** TypeScript 5.8.3
+- **UI Components:** shadcn/ui (Radix UI)
+- **Styling:** Tailwind CSS 3.4.17
+- **Forms:** React Hook Form 7.61.1 + Zod validation
+- **Charts:** Recharts 2.15.4
+- **State Management:** TanStack React Query 5.83.0
+- **Routing:** React Router 6.30.1
+- **Icons:** Lucide React 0.462.0
+- **Themes:** next-themes 0.3.0
+
+### Backend
+- **Database:** Supabase (PostgreSQL)
+- **Auth:** Supabase Auth (email/password)
+- **Edge Functions:** Supabase Edge Functions (Deno)
+- **Real-time:** Supabase Realtime (if needed)
+
+### External APIs
+- **Food Recognition:** NVIDIA NIM API (meta/llama-3.1-70b-instruct)
+- **Workouts:** Hevy API (pending implementation)
+
+### Testing & Quality
+- **Testing:** Vitest 3.2.4
+- **Linting:** ESLint 9.32.0
+- **Testing Library:** @testing-library/react 16.0.0
+
+---
+
+## DATABASE SCHEMA SUMMARY
+
+### Core Tables
+| Table | Rows | Purpose | RLS |
+|-------|------|---------|-----|
+| profiles | 1 | User settings & targets | ✅ |
+| food_log | - | Daily meal entries with timestamps | ✅ |
+| foods | - | Food database | ✅ |
+| workouts | - | Training sessions | ✅ |
+| workout_sets | - | Individual sets data | ✅ |
+| steps_log | - | Daily step counts | ✅ |
+| bodyweight_log | - | Weight tracking | ✅ |
+| user_exercise_tags | - | Custom muscle mappings | ✅ |
+| meal_presets | - | Saved meal combinations | ✅ |
+| recipes | 30 | Seeded recipe collection | ✅ |
+| user_foods | - | Personal food library | ✅ |
+| daily_checkin | - | Self-reported recovery data | ✅ |
+
+---
+
+## FEATURES BREAKDOWN BY PAGE
+
+### Dashboard
+- User greeting with current date
+- Recovery score card (calculated + self-reported)
+- Daily macro ring (calories, protein, carbs, fat)
+- Step counter with goal
+- Quick action buttons to other pages
+- Last 7 days activity preview
+
+### Food Page
+- Add meal for current/selected date
+- View logged meals
+- Meal timestamps display
+- Search/add foods
+- Edit/delete logged meals
+- Meal presets quick-add
+- Macro totals for day
+
+### Workouts Page
+- Log new workout
+- View workout history
+- Exercise logging with sets/reps/weight
+- Muscle group visualization
+- Training calendar (monthly view) - PENDING
+- Workout totals
+
+### Steps Page
+- Daily step input
+- Historical step tracking
+- Step goal vs actual
+- Activity level display
+
+### History Page
+- Date range selector - PENDING
+- 7-day calorie vs target chart
+- Average protein calculation
+- Training consistency %
+- Daily summaries list
+- Personal bests section - PENDING
+- Monthly averages - PENDING
+
+### Weekly Report Page
+- Week picker navigation
+- 5 recharts visualizations
+- Weekly stats cards
+- AI weekly summary - PENDING
+
+### Report Page
+- Comprehensive data views
+- Historical reports
+
+### Settings Page
+- Profile information edit
+- Macro target configuration
+- Activity level & goal settings
+- NVIDIA API key input (encrypted)
+- Hevy API key input - PENDING
+- Sync status display - PENDING
+
+### Recipes Page
+- Browse available recipes
+- Recipe search/filter
+- Recipe detail view
+- Smart suggestions based on macros - PENDING
+- Log recipe to food diary
+- Create custom recipes - PENDING
+
+---
+
+## KNOWN ISSUES & GAPS
+
+1. **Recovery Score UI** - Logic built but no dashboard card/checkin form yet
+2. **Date persistence** - Resets when switching tabs (needs DateContext)
+3. **Training Load** - No acute:chronic ratio calculations yet
+4. **History** - Only 7-day view, needs extended date ranges
+5. **Weekly Report** - Missing AI summary generation
+6. **Hevy Integration** - Not yet implemented
+7. **Manual time editing** - Food log timestamps can't be edited yet
+
+---
+
+## DEPLOYMENT STATUS
+
+- ✅ Build passes
+- ✅ Database migrations applied
+- ✅ Auth working
+- ✅ Core features functional
+- ⏳ Advanced features in progress
+- ⏳ AI integrations partially configured
+
+---
+
+## NEXT STEPS (PRIORITY ORDER)
+
+1. **Complete Recovery Score UI** - Add dashboard card & checkin form
+2. **Implement Training Load Tracker** - Volume calculations & display
+3. **Add Extended History** - Date range selector & monthly analytics
+4. **Implement Weekly Report** - AI summary & more charts
+5. **Global Date Selection** - Fix date persistence across tabs
+6. **Custom Foods** - Green tick system & personal library
+7. **Training Calendar** - Visual monthly view
+8. **Recipe Suggester** - Smart filtering & recommendations
+9. **Hevy Integration** - Workout auto-sync
+10. **Manual Time Editing** - Edit timestamps on food logs
+
+---
+
+## NOTES
+
+- All user data is isolated via RLS policies
+- The app is designed for fitness tracking with advanced analytics
+- AI features use NVIDIA NIM API (Llama 3.1 model)
+- Database is fully normalized and optimized
+- TypeScript provides type safety across the stack
+- Component library (shadcn/ui) ensures consistency
