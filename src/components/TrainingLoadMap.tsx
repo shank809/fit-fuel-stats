@@ -20,12 +20,13 @@ export function TrainingLoadMap({ loads, showDetails = true }: TrainingLoadMapPr
   const getInsight = (load: MuscleLoad) => {
     const muscle = MUSCLE_LABEL[load.muscle as any] || load.muscle;
     if (load.status === 'undertrained') {
-      return `${muscle} undertrained. Add one session this week.`;
+      return `${muscle} undertrained. Add one session this week if not intentional deload.`;
     } else if (load.status === 'high') {
-      return `${muscle} overreach risk. Rest 5-7 days before training again.`;
+      return `${muscle} overreach risk. Rest 5-7 days before training this group again.`;
     } else if (load.status === 'moderate') {
-      const increase = Math.round((load.ratio - 1.3) * 100);
-      return `${muscle} load increased ${increase}% this week. Reduce volume 20-30%.`;
+      // Calculate percentage increase from baseline (1.0 = baseline)
+      const percentIncrease = Math.round((load.ratio - 1.0) * 100);
+      return `${muscle} load increased ${percentIncrease}% this week vs 4-week baseline. Reduce volume 20-30% or substitute lighter accessory work.`;
     }
     return null;
   };

@@ -1,44 +1,108 @@
 import { resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup } from './macros';
 
 export const EXERCISE_MUSCLE_MAP: Record<string, Record<string, number>> = {
-  'Barbell Bench Press': { 'chest': 0.6, 'front_delt': 0.2, 'triceps': 0.2 },
-  'Dumbbell Bench Press': { 'chest': 0.6, 'front_delt': 0.2, 'triceps': 0.2 },
-  'Incline Bench Press': { 'chest': 0.5, 'front_delt': 0.3, 'triceps': 0.2 },
-  'Decline Bench Press': { 'chest': 0.7, 'triceps': 0.3 },
-  'Chest Fly': { 'chest': 0.8, 'front_delt': 0.2 },
-  'Machine Chest Press': { 'chest': 0.7, 'front_delt': 0.2, 'triceps': 0.1 },
-  'Push-ups': { 'chest': 0.5, 'front_delt': 0.25, 'triceps': 0.25 },
-  'Barbell Deadlift': { 'back': 0.4, 'glutes': 0.3, 'hamstrings': 0.2, 'lower_back': 0.1 },
-  'Romanian Deadlift': { 'hamstrings': 0.4, 'glutes': 0.3, 'back': 0.2, 'lower_back': 0.1 },
-  'Pull-ups': { 'lats': 0.6, 'back': 0.2, 'biceps': 0.2 },
-  'Lat Pulldown': { 'lats': 0.7, 'back': 0.15, 'biceps': 0.15 },
-  'Barbell Row': { 'lats': 0.5, 'back': 0.3, 'biceps': 0.2 },
-  'Dumbbell Row': { 'lats': 0.5, 'back': 0.3, 'biceps': 0.2 },
-  'Chest Supported Row': { 'lats': 0.6, 'back': 0.4 },
-  'Face Pull': { 'back': 0.4, 'rear_delt': 0.6 },
-  'Inverted Row': { 'lats': 0.4, 'back': 0.4, 'biceps': 0.2 },
-  'Barbell Overhead Press': { 'front_delt': 0.5, 'side_delt': 0.2, 'triceps': 0.3 },
-  'Dumbbell Overhead Press': { 'front_delt': 0.5, 'side_delt': 0.2, 'triceps': 0.3 },
-  'Lateral Raise': { 'side_delt': 0.9, 'front_delt': 0.1 },
-  'Front Raise': { 'front_delt': 0.9, 'side_delt': 0.1 },
-  'Reverse Fly': { 'rear_delt': 0.9, 'back': 0.1 },
-  'Barbell Curl': { 'biceps': 0.9, 'front_delt': 0.1 },
-  'Dumbbell Curl': { 'biceps': 0.9, 'front_delt': 0.1 },
-  'EZ Bar Curl': { 'biceps': 0.9, 'forearms': 0.1 },
-  'Cable Curl': { 'biceps': 0.9, 'forearms': 0.1 },
-  'Tricep Dips': { 'triceps': 0.7, 'chest': 0.2, 'front_delt': 0.1 },
-  'Tricep Pushdown': { 'triceps': 0.95, 'forearms': 0.05 },
-  'Overhead Tricep Extension': { 'triceps': 0.9, 'front_delt': 0.1 },
-  'Skull Crushers': { 'triceps': 0.95, 'forearms': 0.05 },
-  'Barbell Back Squat': { 'quads': 0.4, 'glutes': 0.35, 'hamstrings': 0.15, 'calves': 0.1 },
-  'Front Squat': { 'quads': 0.6, 'glutes': 0.2, 'hamstrings': 0.1, 'calves': 0.1 },
-  'Leg Press': { 'quads': 0.5, 'glutes': 0.3, 'hamstrings': 0.2 },
-  'Leg Extension': { 'quads': 0.95, 'calves': 0.05 },
-  'Leg Curl': { 'hamstrings': 0.95, 'calves': 0.05 },
+  // Chest Press Variations
+  'Bench Press': { 'chest': 0.5, 'front_delt': 0.3, 'triceps': 0.2 },
+  'Barbell Bench Press': { 'chest': 0.5, 'front_delt': 0.3, 'triceps': 0.2 },
+  'Dumbbell Bench Press': { 'chest': 0.5, 'front_delt': 0.3, 'triceps': 0.2 },
+  'Incline Bench Press': { 'chest': 0.4, 'front_delt': 0.4, 'triceps': 0.2 },
+  'Decline Bench Press': { 'chest': 0.6, 'front_delt': 0.2, 'triceps': 0.2 },
+  'Dumbbell Incline Press': { 'chest': 0.4, 'front_delt': 0.4, 'triceps': 0.2 },
+  'Machine Chest Press': { 'chest': 0.5, 'front_delt': 0.3, 'triceps': 0.2 },
+
+  // Shoulder Press Variations
+  'Overhead Press': { 'front_delt': 0.5, 'triceps': 0.3, 'upper_chest': 0.2 },
+  'Barbell Overhead Press': { 'front_delt': 0.5, 'triceps': 0.3, 'upper_chest': 0.2 },
+  'Dumbbell Overhead Press': { 'front_delt': 0.5, 'triceps': 0.3, 'upper_chest': 0.2 },
+  'Machine Shoulder Press': { 'front_delt': 0.5, 'triceps': 0.3, 'upper_chest': 0.2 },
+  'Pike Push-ups': { 'front_delt': 0.5, 'triceps': 0.3, 'upper_chest': 0.2 },
+
+  // Back & Pull Variations
+  'Pull Up': { 'back': 0.6, 'biceps': 0.3, 'rear_delt': 0.1 },
+  'Pull-ups': { 'back': 0.6, 'biceps': 0.3, 'rear_delt': 0.1 },
+  'Lat Pulldown': { 'back': 0.6, 'biceps': 0.3, 'rear_delt': 0.1 },
+  'Bent Over Row': { 'back': 0.6, 'biceps': 0.25, 'rear_delt': 0.15 },
+  'Barbell Row': { 'back': 0.6, 'biceps': 0.25, 'rear_delt': 0.15 },
+  'Dumbbell Row': { 'back': 0.6, 'biceps': 0.25, 'rear_delt': 0.15 },
+  'Seated Row': { 'back': 0.6, 'biceps': 0.25, 'rear_delt': 0.15 },
+  'Machine Row': { 'back': 0.6, 'biceps': 0.25, 'rear_delt': 0.15 },
+  'Chest Supported Row': { 'back': 0.6, 'biceps': 0.25, 'rear_delt': 0.15 },
+  'T-Bar Row': { 'back': 0.6, 'biceps': 0.25, 'rear_delt': 0.15 },
+  'Face Pull': { 'rear_delt': 0.7, 'back': 0.3 },
+  'Reverse Fly': { 'rear_delt': 0.8, 'back': 0.2 },
+
+  // Deadlift Variations
+  'Deadlift': { 'back': 0.4, 'legs': 0.4, 'core': 0.2 },
+  'Barbell Deadlift': { 'back': 0.4, 'legs': 0.4, 'core': 0.2 },
+  'Romanian Deadlift': { 'hamstrings': 0.6, 'glutes': 0.3, 'back': 0.1 },
+  'Sumo Deadlift': { 'glutes': 0.4, 'quads': 0.3, 'back': 0.2, 'core': 0.1 },
+  'Trap Bar Deadlift': { 'back': 0.4, 'legs': 0.4, 'core': 0.2 },
+
+  // Squat Variations
+  'Squat': { 'quads': 0.5, 'glutes': 0.3, 'core': 0.2 },
+  'Barbell Back Squat': { 'quads': 0.5, 'glutes': 0.3, 'core': 0.2 },
+  'Front Squat': { 'quads': 0.6, 'glutes': 0.25, 'core': 0.15 },
+  'Goblet Squat': { 'quads': 0.5, 'glutes': 0.3, 'core': 0.2 },
+  'Leg Press': { 'quads': 0.6, 'glutes': 0.3, 'hamstrings': 0.1 },
+  'Machine Squat': { 'quads': 0.5, 'glutes': 0.3, 'core': 0.2 },
+
+  // Dips
+  'Dips': { 'chest': 0.5, 'triceps': 0.4, 'front_delt': 0.1 },
+  'Tricep Dips': { 'chest': 0.5, 'triceps': 0.4, 'front_delt': 0.1 },
+  'Chest Dips': { 'chest': 0.5, 'triceps': 0.4, 'front_delt': 0.1 },
+
+  // Push-ups
+  'Push-ups': { 'chest': 0.5, 'triceps': 0.3, 'front_delt': 0.2 },
+  'Push Up': { 'chest': 0.5, 'triceps': 0.3, 'front_delt': 0.2 },
+  'Incline Push-ups': { 'chest': 0.4, 'front_delt': 0.4, 'triceps': 0.2 },
+
+  // Arm Curls
+  'Bicep Curl': { 'biceps': 0.8, 'forearms': 0.2 },
+  'Barbell Curl': { 'biceps': 0.8, 'forearms': 0.2 },
+  'Dumbbell Curl': { 'biceps': 0.8, 'forearms': 0.2 },
+  'EZ Bar Curl': { 'biceps': 0.8, 'forearms': 0.2 },
+  'Cable Curl': { 'biceps': 0.8, 'forearms': 0.2 },
+  'Machine Curl': { 'biceps': 0.8, 'forearms': 0.2 },
+  'Hammer Curl': { 'biceps': 0.8, 'forearms': 0.2 },
+
+  // Tricep Exercises
+  'Tricep Pushdown': { 'triceps': 0.9, 'forearms': 0.1 },
+  'Cable Tricep Pushdown': { 'triceps': 0.9, 'forearms': 0.1 },
+  'Rope Pushdown': { 'triceps': 0.9, 'forearms': 0.1 },
+  'Overhead Tricep Extension': { 'triceps': 0.85, 'upper_chest': 0.15 },
+  'Dumbbell Overhead Extension': { 'triceps': 0.85, 'upper_chest': 0.15 },
+  'Skull Crushers': { 'triceps': 0.9, 'forearms': 0.1 },
+  'EZ Bar Skull Crushers': { 'triceps': 0.9, 'forearms': 0.1 },
+
+  // Shoulder Raises
+  'Lateral Raise': { 'side_delt': 0.9, 'traps': 0.1 },
+  'Dumbbell Lateral Raise': { 'side_delt': 0.9, 'traps': 0.1 },
+  'Cable Lateral Raise': { 'side_delt': 0.9, 'traps': 0.1 },
+  'Front Raise': { 'front_delt': 0.85, 'upper_chest': 0.15 },
+  'Dumbbell Front Raise': { 'front_delt': 0.85, 'upper_chest': 0.15 },
+
+  // Core & Planks
+  'Plank': { 'core': 1.0 },
+  'Planks': { 'core': 1.0 },
+  'Side Plank': { 'core': 1.0 },
+  'Cable Crunch': { 'core': 1.0 },
+  'Machine Crunch': { 'core': 0.9, 'hip_flexors': 0.1 },
+  'Hanging Leg Raise': { 'core': 0.6, 'hip_flexors': 0.4 },
+  'Ab Wheel': { 'core': 1.0 },
+  'Decline Situps': { 'core': 0.8, 'hip_flexors': 0.2 },
+
+  // Leg Isolation
+  'Leg Extension': { 'quads': 0.95, 'hip_flexors': 0.05 },
+  'Leg Curl': { 'hamstrings': 0.95, 'glutes': 0.05 },
   'Standing Calf Raise': { 'calves': 1.0 },
-  'Lunge': { 'quads': 0.4, 'glutes': 0.3, 'hamstrings': 0.2, 'calves': 0.1 },
-  'Cable Crunch': { 'abs': 1.0 },
-  'Hanging Leg Raise': { 'abs': 0.6, 'hip_flexors': 0.4 },
+  'Seated Calf Raise': { 'calves': 1.0 },
+  'Leg Press Calf': { 'calves': 1.0 },
+
+  // Compound Lower Body
+  'Lunge': { 'quads': 0.5, 'glutes': 0.3, 'hamstrings': 0.15, 'calves': 0.05 },
+  'Bulgarian Split Squat': { 'quads': 0.5, 'glutes': 0.3, 'hamstrings': 0.15, 'calves': 0.05 },
+  'Step Up': { 'quads': 0.5, 'glutes': 0.3, 'hamstrings': 0.15, 'calves': 0.05 },
+  'Walking Lunge': { 'quads': 0.5, 'glutes': 0.3, 'hamstrings': 0.15, 'calves': 0.05 },
 };
 
 export interface WorkoutSetForLoad {
@@ -87,6 +151,8 @@ function getExerciseMuscleMap(exercise: string): Record<string, number> {
     }
   }
 
+  // Unrecognized exercises: check if a muscle group tag was provided
+  // If not, default to balanced distribution
   return { 'back': 0.5, 'chest': 0.3, 'legs': 0.2 };
 }
 

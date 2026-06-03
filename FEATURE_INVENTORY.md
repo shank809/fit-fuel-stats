@@ -202,69 +202,92 @@
 - ✅ Monthly averages expandable section
 - ✅ Enhanced data table with all metrics
 
-### Session 3 - Training Load Tracker (Prompt 2) - COMPLETE ✅
-**Status:** Fully implemented
+### Session 3 - Training Load Tracker (Prompt 2) - COMPLETE ✅ (Updated)
+**Status:** Fully implemented with exact specifications
 
-#### Features Added
-- ✅ RPE (Rate of Perceived Exertion) input to workout_sets table (1-10 scale)
-- ✅ Exercise-to-muscle group mapping with weighted distribution:
-  - 40+ exercises mapped to 16 muscle groups
-  - Weighted distribution for compound movements
-  - Fuzzy matching for exercise names
-- ✅ RPE intensity weighting:
-  - RPE 10 = 1.3x, RPE 9 = 1.2x, RPE 8 = 1.1x, RPE 7+ = 1.0x, RPE ≤6 = 0.9x
-- ✅ Volume calculations:
-  - Set Volume = sets × reps × weight × RPE intensity factor
-  - 7-day acute load per muscle group
-  - 28-day chronic load per muscle group
-  - Acute:chronic ratio (acute ÷ chronic weekly avg)
-- ✅ Status tracking with 4 zones:
+#### Core Specifications Implemented
+- ✅ **RPE Intensity Factors (EXACT):**
+  - RPE 10 = 1.3x multiplier
+  - RPE 9 = 1.2x multiplier
+  - RPE 8 = 1.1x multiplier
+  - RPE 7 = 1.0x multiplier
+  - RPE 6 or below = 0.9x multiplier
+
+- ✅ **Volume Formula (EXACT):**
+  - setVolume = sets × reps × weight × intensityFactor
+  - Acute load = 7-day weighted volume per muscle group
+  - Chronic load = 28-day average weekly volume
+  - Ratio = Acute ÷ Chronic
+
+- ✅ **Status Zones (EXACT):**
   - Blue (0.0-0.8): Undertrained
-  - Green (0.8-1.3): Recovered
-  - Amber (1.3-1.5): Moderate load
-  - Red (1.5+): Overreaching risk
+  - Green (0.8-1.3): Recovered/Optimal
+  - Amber (1.3-1.5): Moderate/Monitor
+  - Red (1.5+): Overreach risk
 
-#### UI Components
-- ✅ TrainingLoadMap component:
-  - Muscle group cards with color coding
-  - Acute:chronic ratio display
-  - Volume in kg (7-day acute and 28-day weekly avg)
-  - AI insights for non-recovered groups
-  - Status legend explaining ratio interpretation
-- ✅ Insight templates:
-  - Undertrained: "[Muscle] undertrained. Add one session this week."
-  - Moderate: "[Muscle] load increased X% this week. Reduce volume 20-30%."
-  - High: "[Muscle] overreach risk. Rest 5-7 days before training again."
+#### Muscle Contribution Mapping (EXACT PERCENTAGES)
+**Chest Press Variations:**
+- Bench Press: Chest 50%, Front Delts 30%, Triceps 20%
+- Incline Bench: Chest 40%, Front Delts 40%, Triceps 20%
+- Decline Bench: Chest 60%, Front Delts 20%, Triceps 20%
 
-#### Pages & Navigation
-- ✅ New /training-load page
-- ✅ Training Load quick link on Dashboard (3-column grid)
-- ✅ Accessible from Dashboard and main routes
+**Shoulder Press:**
+- Overhead Press: Front Delts 50%, Triceps 30%, Upper Chest 20%
 
-#### Database Changes
-- ✅ Migration: Added `rpe` column to `workout_sets`
-  - Integer field (1-10), optional, with CHECK constraint
-  - Backward compatible
+**Back & Pull:**
+- Pull Up/Lat Pulldown: Back 60%, Biceps 30%, Rear Delts 10%
+- Bent Over Row/Seated Row: Back 60%, Biceps 25%, Rear Delts 15%
+- Face Pull: Rear Delts 70%, Back 30%
 
-#### Hooks & Utilities
-- ✅ Updated `useTrainingLoad()` hook:
-  - Now parameter-less, uses today's date
-  - Queries last 7 and 28 days automatically
-  - Includes RPE in calculations
-  - Returns MuscleLoad[] with status and insights
-- ✅ Updated `trainingLoad.ts` utilities:
-  - `getRPEIntensityFactor()` for RPE multipliers
-  - `getExerciseMuscleMap()` with 40+ exercises
-  - Enhanced `calculateTrainingLoad()` with RPE weighting
-  - New status: 'undertrained' added to recovery, moderate, high
+**Deadlift Variations:**
+- Deadlift: Back 40%, Legs 40%, Core 20%
+- Romanian Deadlift: Hamstrings 60%, Glutes 30%, Back 10%
 
-#### Exercise Mapping (Sampling)
-- Bench Press: 60% chest, 20% front delt, 20% triceps
-- Deadlift: 40% back, 30% glutes, 20% hamstrings, 10% lower back
-- Pull-ups: 60% lats, 20% back, 20% biceps
-- Squat: 40% quads, 35% glutes, 15% hamstrings, 10% calves
-- Lateral Raise: 90% side delt, 10% front delt
-- And 35+ more mapped exercises
+**Squat Variations:**
+- Squat: Quads 50%, Glutes 30%, Core 20%
+- Leg Press: Quads 60%, Glutes 30%, Hamstrings 10%
+
+**Arms & Isolation:**
+- Dips: Chest 50%, Triceps 40%, Front Delts 10%
+- Push Up: Chest 50%, Triceps 30%, Front Delts 20%
+- Bicep Curl: Biceps 80%, Forearms 20%
+- Tricep Pushdown: Triceps 90%, Forearms 10%
+
+**Shoulder Raises:**
+- Lateral Raise: Side Delts 90%, Traps 10%
+
+**Core:**
+- Plank/Core: Core 100%
+
+**Unrecognized Exercises:**
+- Use muscle group tag if provided (100% to that group)
+- Otherwise default to: Back 50%, Chest 30%, Legs 20%
+
+#### AI Insight Templates (EXACT FORMAT)
+**Blue (Undertrained):**
+```
+[Muscle] undertrained. Add one session this week if not intentional deload.
+```
+
+**Amber (Moderate):**
+```
+[Muscle] load increased [X]% this week vs 4-week baseline. Reduce volume 20-30% or substitute lighter accessory work.
+```
+
+**Red (Overreaching):**
+```
+[Muscle] overreach risk. Rest 5-7 days before training this group again.
+```
+
+#### Database & Features
+- ✅ RPE column on workout_sets (1-10, optional)
+- ✅ 60+ exercises mapped with exact percentages
+- ✅ Fuzzy matching for exercise name variations
+- ✅ Muscle group tag fallback support
+- ✅ TrainingLoadMap component with color coding
+- ✅ Training Load page at /training-load
+- ✅ Dashboard quick link with status icon
+- ✅ Overall training load status summary
 
 ---
 
