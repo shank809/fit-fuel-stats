@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import PageHeader from '@/components/PageHeader';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/hooks/useAuth';
+import { useExtendedHistory, type DateRange } from '@/hooks/useExtendedHistory';
 import { supabase } from '@/integrations/supabase/client';
 import { sumMacros } from '@/hooks/useDailyData';
 import {
@@ -13,6 +16,14 @@ import {
 import { todayISO } from '@/lib/macros';
 import { cn } from '@/lib/utils';
 
+const RANGE_TABS: { value: DateRange; label: string }[] = [
+  { value: '7d', label: '7 days' },
+  { value: '30d', label: '30 days' },
+  { value: '90d', label: '3 months' },
+  { value: '180d', label: '6 months' },
+  { value: 'all', label: 'All time' },
+];
+
 const PRESETS: { value: HistoryRangePreset; label: string }[] = [
   { value: '7d', label: '7 days' },
   { value: '30d', label: '30 days' },
@@ -21,188 +32,153 @@ const PRESETS: { value: HistoryRangePreset; label: string }[] = [
   { value: 'all', label: 'All time' },
 ];
 
-function volumeByLogDate(sets: any[]): Map<string, number> {
-  const m = new Map<string, number>();
-  for (const s of sets) {
-    const d = s.workouts?.log_date as string | undefined;
-    if (!d) continue;
-    const v = (Number(s.weight_kg) || 0) * (Number(s.reps) || 0);
-    m.set(d, (m.get(d) || 0) + v);
-  }
-  return m;
-}
-
-function useHistoryData(from: string, to: string) {
-  const { user } = useAuth();
-  return useQuery({
-    queryKey: ['history_range', user?.id, from, to],
-    enabled: !!user && !!from && !!to,
-    queryFn: async () => {
-      const [foods, steps, sets] = await Promise.all([
-        supabase.from('food_log').select('*').eq('user_id', user!.id).gte('log_date', from).lte('log_date', to),
-        supabase.from('steps_log').select('*').eq('user_id', user!.id).gte('log_date', from).lte('log_date', to),
-        supabase
-          .from('workout_sets')
-          .select('*, workouts!inner(log_date,user_id)')
-          .eq('user_id', user!.id)
-          .gte('workouts.log_date', from)
-          .lte('workouts.log_date', to),
-      ]);
-      if (foods.error) throw foods.error;
-      if (steps.error) throw steps.error;
-      if (sets.error) throw sets.error;
-      return {
-        foods: foods.data ?? [],
-        steps: steps.data ?? [],
-        sets: sets.data ?? [],
-      };
-    },
-  });
-}
-
 export default function History() {
-  const [preset, setPreset] = useState<HistoryRangePreset>('30d');
-  const bounds = useMemo(() => getHistoryRangeBounds(preset), [preset]);
-  const { from, to } = bounds;
-  const { data, isLoading } = useHistoryData(from, to);
-  const days = useMemo(() => enumerateDaysDescending(from, to), [from, to]);
+  const [rangeTab, setRangeTab] = useState<DateRange>('30d');
+  const { data: extendedData, isLoading: extendedLoading } = useExtendedHistory(rangeTab);
 
-  const rows = useMemo(() => {
-    if (!data) return [];
-    const volMap = volumeByLogDate(data.sets as any[]);
-    const stepMap = new Map<string, number>();
-    for (const r of data.steps as any[]) {
-      stepMap.set(r.log_date, Number(r.steps) || 0);
-    }
-    const foodsByDate = new Map<string, any[]>();
-    for (const f of data.foods as any[]) {
-      const d = f.log_date;
-      if (!foodsByDate.has(d)) foodsByDate.set(d, []);
-      foodsByDate.get(d)!.push(f);
-    }
-    return days.map(date => {
-      const macros = sumMacros(foodsByDate.get(date) ?? []);
-      const hasWorkout = volMap.has(date);
-      return {
-        date,
-        ...macros,
-        steps: stepMap.get(date) ?? 0,
-        volume: volMap.get(date) ?? 0,
-        hasWorkout,
-      };
-    });
-  }, [data, days]);
+  const chartData = useMemo(() => {
+    if (!extendedData?.dailySummaries) return [];
+    return extendedData.dailySummaries
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .map(day => ({
+        date: new Date(day.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        calories: day.calories,
+        target: day.calorieTarget,
+        protein: day.protein,
+      }));
+  }, [extendedData]);
 
-  const personalBests = useMemo(() => {
-    if (!data || rows.length === 0) return null;
-
-    const bestProteinDay = rows.reduce((best, r) =>
-      r.protein > (best?.protein || 0) ? r : best, null as { date: string; protein: number } | null);
-
-    const bestVolumeDay = rows.reduce((best, r) =>
-      r.volume > (best?.volume || 0) ? r : best, null as { date: string; volume: number } | null);
-
-    const bestStepsDay = rows.reduce((best, r) =>
-      r.steps > (best?.steps || 0) ? r : best, null as { date: string; steps: number } | null);
-
-    let longestStreak = 0;
-    let currentStreak = 0;
-    let streakEnd: string | null = null;
-    const sortedAsc = [...rows].sort((a, b) => a.date.localeCompare(b.date));
-    for (const r of sortedAsc) {
-      if (r.hasWorkout) {
-        currentStreak += 1;
-        if (currentStreak > longestStreak) {
-          longestStreak = currentStreak;
-          streakEnd = r.date;
-        }
-      } else {
-        currentStreak = 0;
-      }
-    }
-
-    return {
-      bestProteinDay,
-      bestVolumeDay,
-      bestStepsDay,
-      longestStreak,
-      streakEnd,
-    };
-  }, [data, rows]);
+  const stats = useMemo(() => {
+    if (!extendedData?.dailySummaries) return null;
+    const days = extendedData.dailySummaries;
+    const trainedDays = days.filter(d => d.hasWorkout).length;
+    const avgProtein = Math.round(days.reduce((sum, d) => sum + d.protein, 0) / days.length);
+    const consistency = Math.round((trainedDays / days.length) * 100);
+    return { avgProtein, consistency, trainedDays, totalDays: days.length };
+  }, [extendedData]);
 
   return (
     <div className="px-5 pb-8">
       <PageHeader title="History" subtitle="Daily totals across your log" />
 
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Range</label>
-        <Select value={preset} onValueChange={v => setPreset(v as HistoryRangePreset)}>
-          <SelectTrigger className="w-full sm:w-56 h-11 rounded-xl">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PRESETS.map(p => (
-              <SelectItem key={p.value} value={p.value}>
-                {p.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <Tabs value={rangeTab} onValueChange={v => setRangeTab(v as DateRange)} className="mb-6">
+        <TabsList className="grid w-full grid-cols-5 h-10">
+          {RANGE_TABS.map(tab => (
+            <TabsTrigger key={tab.value} value={tab.value} className="text-xs">
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
-      <p className="text-xs text-muted-foreground mb-3">
-        {from === '2000-01-01' ? 'All logged days' : `${from} → ${to}`} · {rows.length} day{rows.length === 1 ? '' : 's'}
-      </p>
+      {stats && (
+        <div className="grid grid-cols-3 gap-2 mb-6">
+          <div className="rounded-xl border border-border bg-card p-3">
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Avg Protein</div>
+            <div className="text-lg font-bold">{stats.avgProtein}g</div>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-3">
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Consistency</div>
+            <div className="text-lg font-bold">{stats.consistency}%</div>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-3">
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Trained Days</div>
+            <div className="text-lg font-bold">{stats.trainedDays}/{stats.totalDays}</div>
+          </div>
+        </div>
+      )}
 
-      {personalBests && (
-        <section className="bg-card border border-border rounded-2xl p-4 shadow-card mb-4">
+      {chartData.length > 0 && (
+        <div className="rounded-2xl border border-border bg-card shadow-card p-4 mb-6">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Daily Calories</h2>
+          <ResponsiveContainer width="100%" height={300}>
+            <LineChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" style={{ fontSize: '11px' }} />
+              <YAxis stroke="hsl(var(--muted-foreground))" style={{ fontSize: '11px' }} />
+              <Tooltip
+                contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
+                labelStyle={{ color: 'hsl(var(--foreground))' }}
+              />
+              <Line type="monotone" dataKey="calories" stroke="hsl(var(--accent))" strokeWidth={2} dot={false} name="Calories" />
+              <Line type="monotone" dataKey="target" stroke="hsl(var(--muted-foreground))" strokeWidth={1} strokeDasharray="5 5" dot={false} name="Target" />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {extendedData?.personalBests && (
+        <section className="bg-card border border-border rounded-2xl p-4 shadow-card mb-6">
           <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Personal Bests</h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {personalBests.bestProteinDay && personalBests.bestProteinDay.protein > 0 && (
+            {extendedData.personalBests.highestDayProtein && (
               <div className="rounded-xl border border-border/80 p-3 bg-secondary/30">
                 <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Highest Protein</div>
-                <div className="text-xl font-bold tabular-nums">{Math.round(personalBests.bestProteinDay.protein)}g</div>
+                <div className="text-xl font-bold tabular-nums">{Math.round(extendedData.personalBests.highestDayProtein.value)}g</div>
                 <div className="text-[11px] text-muted-foreground mt-0.5">
-                  {new Date(personalBests.bestProteinDay.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  {new Date(extendedData.personalBests.highestDayProtein.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                 </div>
               </div>
             )}
-            {personalBests.bestVolumeDay && personalBests.bestVolumeDay.volume > 0 && (
+            {extendedData.personalBests.highestWorkoutVolume && (
               <div className="rounded-xl border border-border/80 p-3 bg-secondary/30">
                 <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Highest Volume</div>
-                <div className="text-xl font-bold tabular-nums">{Math.round(personalBests.bestVolumeDay.volume).toLocaleString()}</div>
+                <div className="text-xl font-bold tabular-nums">{Math.round(extendedData.personalBests.highestWorkoutVolume.value).toLocaleString()}</div>
                 <div className="text-[11px] text-muted-foreground mt-0.5">
-                  {new Date(personalBests.bestVolumeDay.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  {new Date(extendedData.personalBests.highestWorkoutVolume.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                 </div>
               </div>
             )}
-            {personalBests.bestStepsDay && personalBests.bestStepsDay.steps > 0 && (
+            {extendedData.personalBests.bestCalorieAccuracy && (
               <div className="rounded-xl border border-border/80 p-3 bg-secondary/30">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Highest Steps</div>
-                <div className="text-xl font-bold tabular-nums">{personalBests.bestStepsDay.steps.toLocaleString()}</div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Best Accuracy</div>
+                <div className="text-xl font-bold tabular-nums">{Math.round(extendedData.personalBests.bestCalorieAccuracy.accuracy)}%</div>
                 <div className="text-[11px] text-muted-foreground mt-0.5">
-                  {new Date(personalBests.bestStepsDay.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  {new Date(extendedData.personalBests.bestCalorieAccuracy.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                 </div>
               </div>
             )}
-            {personalBests.longestStreak > 0 && (
+            {extendedData.personalBests.longestStreak > 0 && (
               <div className="rounded-xl border border-border/80 p-3 bg-secondary/30">
                 <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Longest Streak</div>
-                <div className="text-xl font-bold tabular-nums">{personalBests.longestStreak} day{personalBests.longestStreak === 1 ? '' : 's'}</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">
-                  {personalBests.streakEnd
-                    ? `Ended ${new Date(personalBests.streakEnd + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
-                    : 'Active'}
-                </div>
+                <div className="text-xl font-bold tabular-nums">{extendedData.personalBests.longestStreak} day{extendedData.personalBests.longestStreak === 1 ? '' : 's'}</div>
               </div>
             )}
           </div>
         </section>
       )}
 
-      {isLoading ? (
+      {(rangeTab === '90d' || rangeTab === '180d' || rangeTab === 'all') && extendedData?.monthlyAverages && extendedData.monthlyAverages.length > 0 && (
+        <section className="bg-card border border-border rounded-2xl p-4 shadow-card mb-6">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Monthly Averages</h2>
+          <div className="space-y-3">
+            {extendedData.monthlyAverages.map((month, idx) => (
+              <div key={idx} className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-lg border border-border/50 bg-secondary/20">
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Month</div>
+                  <div className="font-semibold text-sm">{new Date(month.month + '-01T12:00:00').toLocaleDateString(undefined, { month: 'long', year: '2-digit' })}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Avg Calories</div>
+                  <div className="text-sm">{month.avgCalories} / {month.avgCalorieTarget}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Avg Protein</div>
+                  <div className="text-sm">{month.avgProtein}g / {month.avgProteinTarget}g</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Training / Muscle</div>
+                  <div className="text-sm">{month.daysPerWeek}/wk · {month.mostTrainedMuscle}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {extendedLoading ? (
         <div className="text-muted-foreground text-sm py-12">Loading…</div>
-      ) : (
+      ) : extendedData?.dailySummaries && extendedData.dailySummaries.length > 0 ? (
         <div className="rounded-2xl border border-border bg-card shadow-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[720px]">
@@ -218,24 +194,24 @@ export default function History() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map(r => {
-                  const d = new Date(r.date + 'T12:00:00');
-                  const isToday = r.date === todayISO();
+                {extendedData.dailySummaries.map(day => {
+                  const d = new Date(day.date + 'T12:00:00');
+                  const isToday = day.date === todayISO();
                   return (
                     <tr
-                      key={r.date}
+                      key={day.date}
                       className={cn('border-b border-border/80 last:border-0', isToday && 'bg-accent/10')}
                     >
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <span className="font-medium">{d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
                         {isToday && <span className="ml-1.5 text-[10px] text-accent-foreground font-semibold">Today</span>}
                       </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">{Math.round(r.calories) || '—'}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{Math.round(r.protein) || '—'}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{Math.round(r.carbs) || '—'}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{Math.round(r.fat) || '—'}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">{r.steps ? r.steps.toLocaleString() : '—'}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">{r.volume ? Math.round(r.volume).toLocaleString() : '—'}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{Math.round(day.calories) || '—'}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{Math.round(day.protein) || '—'}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{Math.round(day.carbs) || '—'}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{Math.round(day.fat) || '—'}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{day.steps ? day.steps.toLocaleString() : '—'}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{day.workoutVolume ? Math.round(day.workoutVolume).toLocaleString() : '—'}</td>
                     </tr>
                   );
                 })}
@@ -243,6 +219,8 @@ export default function History() {
             </table>
           </div>
         </div>
+      ) : (
+        <div className="text-muted-foreground text-sm py-12 text-center">No data for this range</div>
       )}
     </div>
   );

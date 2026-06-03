@@ -68,11 +68,22 @@
 - Recovery score display (calculated from logged data)
 
 ### Reports & Analytics
-- **History page** - 7-day view with:
-  - Daily calories vs target (line chart)
-  - Average protein per day
+- **History page** - NOW WITH EXTENDED RANGES:
+  - 7 days, 30 days, 3 months, 6 months, all time tabs
+  - Daily calories vs target line chart (recharts)
+  - Average protein per day across range
   - Training consistency percentage
-  - Scrollable daily summaries
+  - Personal bests section:
+    - Highest single day protein ever
+    - Highest single workout volume ever
+    - Best calorie accuracy day
+    - Longest training streak
+  - Monthly averages (30+ day views):
+    - Average daily calories vs target
+    - Average daily protein vs target
+    - Days per week training average
+    - Most trained muscle group
+  - Scrollable daily summaries table
 - **Weekly Report page** - shows:
   - Weekly stats and totals
   - Training metrics
@@ -113,9 +124,9 @@
 
 ---
 
-## NEWLY IMPLEMENTED (This Session)
+## NEWLY IMPLEMENTED (Sessions 1-2)
 
-### Recovery Score (Prompt 1) - PARTIAL
+### Session 1 - Recovery Score (Prompt 1) - PARTIAL
 **Status:** Foundation built, UI component pending
 
 #### Database
@@ -150,7 +161,7 @@
 - Over 12,000 steps yesterday: +1
 - No workout in last 3 days: -1
 
-#### Hook Created
+#### Hooks Created
 - ✅ `useDailyCheckin` - save/fetch daily checkin data
 - ✅ `useRecoveryScore` - calculate combined recovery score
 
@@ -159,6 +170,37 @@
 - Daily check-in form (collapsible card with 5 sliders + toggle)
 - Color-coded ring display (1-4 red, 5-7 amber, 8-10 green)
 - Separation display (calculated vs self-reported scores)
+
+### Session 2 - Extended History (Prompt 3) - COMPLETE ✅
+**Status:** Fully implemented
+
+#### Features Added
+- ✅ Date range tabs: 7d, 30d, 90d, 180d, all time
+- ✅ Daily calories vs target line chart (recharts)
+- ✅ Average protein per day calculation
+- ✅ Training consistency percentage
+- ✅ Personal bests section:
+  - Highest single day protein
+  - Highest workout volume
+  - Best calorie accuracy day
+  - Longest training streak
+- ✅ Monthly averages (for 30+ day ranges):
+  - Average daily calories vs target
+  - Average daily protein vs target
+  - Days per week training
+  - Most trained muscle group
+- ✅ Scrollable daily summaries table
+
+#### Hooks Created
+- ✅ `useExtendedHistory` - comprehensive date range queries and calculations
+
+#### UI Components
+- ✅ Updated History.tsx with new tabs and visualizations
+- ✅ Stats cards for quick reference (avg protein, consistency, training days)
+- ✅ Recharts integration for calories chart
+- ✅ Personal bests cards grid
+- ✅ Monthly averages expandable section
+- ✅ Enhanced data table with all metrics
 
 ---
 
@@ -175,19 +217,17 @@
 - Dedicated Training Load page
 
 ### Prompt 3 - Extended History
-**Status:** PENDING
-- Date range selector (30 days, 3 months, 6 months, all time)
-- Monthly averages reporting
-- Personal bests section
-- Extended data queries and visualization
+**Status:** COMPLETE ✅ (Implemented in Session 2)
 
-### Prompt 4 - Weekly Report
+### Prompt 4 - Weekly Report with AI
 **Status:** PENDING
-- Week-on-week comparison charts
-- 5 recharts visualizations
-- Best/worst nutrition day analysis
-- AI-powered weekly summary (NVIDIA NIM)
-- 24-hour cache implementation
+- "Generate Weekly Summary" button
+- AI-powered summary via NVIDIA NIM
+- Week summary (3 sentences)
+- Patterns section (2 bullets)
+- Next week recommendations (3 bullets)
+- 24-hour response cache
+- Display on weekly report page
 
 ### Prompt 5 - NVIDIA NIM Daily Coaching
 **Status:** PENDING
