@@ -15,6 +15,7 @@ import Steps from "./pages/Steps";
 import Report from "./pages/Report";
 import History from "./pages/History";
 import WeeklyReport from "./pages/WeeklyReport";
+import TrainingLoad from "./pages/TrainingLoad";
 import Recipes from "./pages/Recipes";
 import Settings from "./pages/Settings";
 import Auth from "./pages/Auth";
@@ -43,6 +44,7 @@ const App = () => (
                 <Route path="/report" element={<Report />} />
                 <Route path="/history" element={<History />} />
                 <Route path="/weekly-report" element={<WeeklyReport />} />
+                <Route path="/training-load" element={<TrainingLoad />} />
                 <Route path="/recipes" element={<Recipes />} />
                 <Route path="/settings" element={<Settings />} />
               </Route>

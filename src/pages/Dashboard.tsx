@@ -8,7 +8,7 @@ import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
 import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/useDailyData';
 import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
-import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, ChartBar as BarChart3, CalendarRange, Clock } from 'lucide-react';
+import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, ChartBar as BarChart3, CalendarRange, Clock, TrendingUp } from 'lucide-react';
 import { todayISO, computeDynamicTargets, type WorkoutSetLike } from '@/lib/macros';
 import { addDaysISO } from '@/lib/dateRange';
 import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
@@ -123,6 +123,18 @@ export default function Dashboard() {
           <div className="min-w-0 text-left">
             <div className="text-xs font-semibold leading-tight">History</div>
             <div className="text-[10px] text-muted-foreground leading-tight">Day-by-day totals</div>
+          </div>
+        </Link>
+        <Link
+          to="/training-load"
+          className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-card active:scale-[0.99] transition hover:bg-secondary/60"
+        >
+          <div className="h-9 w-9 rounded-xl bg-orange-100 dark:bg-orange-950/40 grid place-items-center shrink-0">
+            <TrendingUp className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+          </div>
+          <div className="min-w-0 text-left">
+            <div className="text-xs font-semibold leading-tight">Training load</div>
+            <div className="text-[10px] text-muted-foreground leading-tight">Acute vs chronic</div>
           </div>
         </Link>
       </div>

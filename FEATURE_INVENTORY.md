@@ -124,7 +124,7 @@
 
 ---
 
-## NEWLY IMPLEMENTED (Sessions 1-2)
+## NEWLY IMPLEMENTED (Sessions 1-3)
 
 ### Session 1 - Recovery Score (Prompt 1) - PARTIAL
 **Status:** Foundation built, UI component pending
@@ -202,19 +202,118 @@
 - ✅ Monthly averages expandable section
 - ✅ Enhanced data table with all metrics
 
+### Session 3 - Training Load Tracker (Prompt 2) - COMPLETE ✅
+**Status:** Fully implemented
+
+#### Features Added
+- ✅ RPE (Rate of Perceived Exertion) input to workout_sets table (1-10 scale)
+- ✅ Exercise-to-muscle group mapping with weighted distribution:
+  - 40+ exercises mapped to 16 muscle groups
+  - Weighted distribution for compound movements
+  - Fuzzy matching for exercise names
+- ✅ RPE intensity weighting:
+  - RPE 10 = 1.3x, RPE 9 = 1.2x, RPE 8 = 1.1x, RPE 7+ = 1.0x, RPE ≤6 = 0.9x
+- ✅ Volume calculations:
+  - Set Volume = sets × reps × weight × RPE intensity factor
+  - 7-day acute load per muscle group
+  - 28-day chronic load per muscle group
+  - Acute:chronic ratio (acute ÷ chronic weekly avg)
+- ✅ Status tracking with 4 zones:
+  - Blue (0.0-0.8): Undertrained
+  - Green (0.8-1.3): Recovered
+  - Amber (1.3-1.5): Moderate load
+  - Red (1.5+): Overreaching risk
+
+#### UI Components
+- ✅ TrainingLoadMap component:
+  - Muscle group cards with color coding
+  - Acute:chronic ratio display
+  - Volume in kg (7-day acute and 28-day weekly avg)
+  - AI insights for non-recovered groups
+  - Status legend explaining ratio interpretation
+- ✅ Insight templates:
+  - Undertrained: "[Muscle] undertrained. Add one session this week."
+  - Moderate: "[Muscle] load increased X% this week. Reduce volume 20-30%."
+  - High: "[Muscle] overreach risk. Rest 5-7 days before training again."
+
+#### Pages & Navigation
+- ✅ New /training-load page
+- ✅ Training Load quick link on Dashboard (3-column grid)
+- ✅ Accessible from Dashboard and main routes
+
+#### Database Changes
+- ✅ Migration: Added `rpe` column to `workout_sets`
+  - Integer field (1-10), optional, with CHECK constraint
+  - Backward compatible
+
+#### Hooks & Utilities
+- ✅ Updated `useTrainingLoad()` hook:
+  - Now parameter-less, uses today's date
+  - Queries last 7 and 28 days automatically
+  - Includes RPE in calculations
+  - Returns MuscleLoad[] with status and insights
+- ✅ Updated `trainingLoad.ts` utilities:
+  - `getRPEIntensityFactor()` for RPE multipliers
+  - `getExerciseMuscleMap()` with 40+ exercises
+  - Enhanced `calculateTrainingLoad()` with RPE weighting
+  - New status: 'undertrained' added to recovery, moderate, high
+
+#### Exercise Mapping (Sampling)
+- Bench Press: 60% chest, 20% front delt, 20% triceps
+- Deadlift: 40% back, 30% glutes, 20% hamstrings, 10% lower back
+- Pull-ups: 60% lats, 20% back, 20% biceps
+- Squat: 40% quads, 35% glutes, 15% hamstrings, 10% calves
+- Lateral Raise: 90% side delt, 10% front delt
+- And 35+ more mapped exercises
+
 ---
 
 ## NOT YET IMPLEMENTED
 
 ### Prompt 2 - Training Load Tracker
-**Status:** PENDING
-- Muscle contribution mapping for 15 exercises
-- RPE-based volume weighting formula
-- 7-day acute load calculation
-- 28-day chronic load calculation
-- Acute:chronic ratio display (1.3+ red zone)
-- AI insight templates based on ratios
-- Dedicated Training Load page
+**Status:** COMPLETE ✅ (Implemented in Session 3)
+
+#### Features Added
+- ✅ RPE (Rate of Perceived Exertion) input to workout_sets table (1-10 scale)
+- ✅ Exercise-to-muscle group mapping with weighted distribution:
+  - 40+ exercises mapped to 16 muscle groups
+  - Weighted distribution for exercises affecting multiple groups (e.g., bench press: 60% chest, 20% front delt, 20% triceps)
+- ✅ RPE intensity weighting:
+  - RPE 10 = 1.3x multiplier
+  - RPE 9 = 1.2x multiplier
+  - RPE 8 = 1.1x multiplier
+  - RPE 7+ = 1.0x multiplier
+  - RPE 6 or below = 0.9x multiplier
+- ✅ Volume calculations:
+  - Set Volume = sets × reps × weight × RPE intensity factor
+  - 7-day acute load per muscle group
+  - 28-day chronic load per muscle group
+  - Acute:chronic ratio calculation
+
+#### UI Components
+- ✅ TrainingLoadMap component showing:
+  - Color-coded muscle group cards
+  - Blue (0.0-0.8): Undertrained
+  - Green (0.8-1.3): Recovered
+  - Amber (1.3-1.5): Moderate/increasing load
+  - Red (1.5+): Overreaching risk
+  - Volume in kg and weekly average
+- ✅ AI insights below colored cards:
+  - Undertrained: "Add one session this week"
+  - Amber: "[Muscle] load increased X%. Reduce volume 20-30%"
+  - Red: "Overreach risk. Rest 5-7 days before training"
+- ✅ Acute:chronic ratio legend and explanation
+- ✅ Overall training load status summary
+
+#### Pages
+- ✅ New /training-load page with full analysis
+- ✅ Training Load link added to Dashboard (3x2 grid with Weekly Report & History)
+
+#### Database
+- ✅ Added `rpe` column to `workout_sets` table
+  - Optional integer field (1-10)
+  - CHECK constraint to enforce valid range
+  - Retroactively compatible (existing sets have NULL rpe)
 
 ### Prompt 3 - Extended History
 **Status:** COMPLETE ✅ (Implemented in Session 2)
