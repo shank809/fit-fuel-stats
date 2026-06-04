@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import PageHeader from '@/components/PageHeader';
+import DayStrip from '@/components/DayStrip';
+import { DateBanner } from '@/components/DateBanner';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -37,25 +39,6 @@ interface FoodItem {
   external_id?: string;
 }
 
-function last7Days(): string[] {
-  const out: string[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    out.push(d.toISOString().slice(0, 10));
-  }
-  return out;
-}
-
-function dayLabel(iso: string) {
-  const d = new Date(iso + 'T00:00:00');
-  const today = todayISO();
-  const yest = new Date(); yest.setDate(yest.getDate() - 1);
-  if (iso === today) return 'Today';
-  if (iso === yest.toISOString().slice(0, 10)) return 'Yest';
-  return d.toLocaleDateString(undefined, { weekday: 'short' });
-}
-
 function loggedAtSort(a: { logged_at?: string }, b: { logged_at?: string }) {
   const ta = a.logged_at ? new Date(a.logged_at).getTime() : 0;
   const tb = b.logged_at ? new Date(b.logged_at).getTime() : 0;
@@ -64,13 +47,12 @@ function loggedAtSort(a: { logged_at?: string }, b: { logged_at?: string }) {
 
 export default function Food() {
   const [meal, setMeal] = useState<Meal>(currentMealGuess());
-  const { selectedDate: date, setSelectedDate: setDate } = useDate();
+  const { selectedDate: date, setSelectedDate: setDate, resetToToday } = useDate();
   const { data: profile } = useProfile();
   const { data: foods = [] } = useFoodLog(date);
   const { data: dayWorkouts = [] } = useWorkoutsToday(date);
   const dailyProteinTarget = getEffectiveTargets(profile, dayWorkouts.length > 0).protein;
   const totals = sumMacros(foods as any);
-  const days = last7Days();
 
   return (
     <div className="px-5 pb-8">
@@ -81,27 +63,8 @@ export default function Food() {
         </div>
       } />
 
-      <div className="grid grid-cols-7 gap-1.5 mb-4">
-        {days.map(d => {
-          const active = d === date;
-          const dayNum = new Date(d + 'T00:00:00').getDate();
-          return (
-            <button
-              key={d}
-              onClick={() => setDate(d)}
-              className={cn(
-                'flex flex-col items-center justify-center py-2 rounded-xl border text-xs transition',
-                active
-                  ? 'bg-foreground text-background border-foreground font-semibold'
-                  : 'bg-card border-border text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <span className="text-[10px] uppercase tracking-wider">{dayLabel(d)}</span>
-              <span className="text-base tabular-nums font-bold">{dayNum}</span>
-            </button>
-          );
-        })}
-      </div>
+      <DayStrip date={date} onChange={setDate} />
+      <DateBanner date={date} onGoToToday={resetToToday} />
 
       <Tabs value={meal} onValueChange={v => setMeal(v as Meal)}>
         <TabsList className="grid grid-cols-5 w-full bg-secondary rounded-xl h-11">

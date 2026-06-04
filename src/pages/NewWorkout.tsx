@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageHeader from '@/components/PageHeader';
 import DayStrip from '@/components/DayStrip';
+import { DateBanner } from '@/components/DateBanner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -11,9 +12,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { todayISO, resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup } from '@/lib/macros';
 import { useExerciseTags, useTagExercise } from '@/hooks/useExerciseTags';
+import { useDate } from '@/contexts/DateContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Plus, Trash2, Loader2, ClipboardPaste, Tag } from 'lucide-react';
+import { Plus, Trash2, Loader as Loader2, ClipboardPaste, Tag } from 'lucide-react';
 
 interface ExerciseDraft {
   exercise: string;
@@ -24,7 +26,8 @@ export default function NewWorkout() {
   const nav = useNavigate();
   const { user } = useAuth();
   const qc = useQueryClient();
-  const [date, setDate] = useState<string>(todayISO());
+  const { selectedDate: contextDate, setSelectedDate: setContextDate, resetToToday } = useDate();
+  const [date, setDate] = useState<string>(contextDate);
   const [name, setName] = useState('');
   const [duration, setDuration] = useState('');
   const [notes, setNotes] = useState('');
@@ -32,6 +35,11 @@ export default function NewWorkout() {
   const [pasted, setPasted] = useState('');
   const { data: tags = {} } = useExerciseTags();
   const tagMutation = useTagExercise();
+
+  function handleDateChange(d: string) {
+    setDate(d);
+    setContextDate(d);
+  }
 
   const save = useMutation({
     mutationFn: async () => {
@@ -111,7 +119,8 @@ export default function NewWorkout() {
     <div className="px-5 pb-8">
       <PageHeader title="New workout" back="/workouts" />
 
-      <DayStrip date={date} onChange={setDate} />
+      <DayStrip date={date} onChange={handleDateChange} />
+      <DateBanner date={date} onGoToToday={() => { handleDateChange(todayISO()); resetToToday(); }} />
 
       <Tabs defaultValue="manual">
         <TabsList className="grid grid-cols-2 w-full bg-secondary h-11 rounded-xl">

@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useState, useMemo } from 'react';
 import PageHeader from '@/components/PageHeader';
+import { DateBanner } from '@/components/DateBanner';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAuth } from '@/hooks/useAuth';
@@ -12,20 +13,17 @@ import { cn } from '@/lib/utils';
 import { todayISO, MUSCLE_LABEL, resolveMuscleGroup, type MuscleGroup } from '@/lib/macros';
 import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 
 type ViewMode = 'log' | 'calendar';
 
+const MUSCLE_SHORT: Record<MuscleGroup, string> = {
+  chest: 'CH', back: 'BK', legs: 'LG', shoulders: 'SH',
+  biceps: 'AR', triceps: 'AR', core: 'CR', full_body: 'FB', general: '',
+};
+
 export default function Workouts() {
   const [view, setView] = useState<ViewMode>('log');
-  const { user } = useAuth();
-  const qc = useQueryClient();
-  const { selectedDate, setSelectedDate } = useDate();
+  const { selectedDate, setSelectedDate, resetToToday } = useDate();
 
   return (
     <div className="px-5 pb-8">
@@ -34,6 +32,8 @@ export default function Workouts() {
           <Button size="sm" className="rounded-full"><Plus className="h-4 w-4 mr-1" /> New</Button>
         </Link>
       } />
+
+      <DateBanner date={selectedDate} onGoToToday={resetToToday} />
 
       <div className="mb-4">
         <ToggleGroup type="single" value={view} onValueChange={(v) => v && setView(v as ViewMode)} className="bg-secondary rounded-xl p-1 w-full grid grid-cols-2">
@@ -157,6 +157,7 @@ interface WorkoutCalendarProps {
 function WorkoutCalendar({ selectedDate, onDateSelect }: WorkoutCalendarProps) {
   const { user } = useAuth();
   const { data: tags = {} } = useExerciseTags();
+  const navigate = useNavigate();
   const today = todayISO();
   const [monthOffset, setMonthOffset] = useState(0);
   const [detailDate, setDetailDate] = useState<string | null>(null);
@@ -194,15 +195,12 @@ function WorkoutCalendar({ selectedDate, onDateSelect }: WorkoutCalendarProps) {
     },
   });
 
-  // Build calendar data
+  // Build calendar data with primary muscle per day
   const calendarDays = useMemo(() => {
-    const days: { date: string; workouts: any[]; volume: number }[] = [];
+    const days: { date: string; workouts: any[]; volume: number; primaryMuscle: MuscleGroup | null }[] = [];
     const startDay = new Date(currentMonth);
     const dayOfWeek = startDay.getDay();
-    // Adjust for Monday start (0 = Monday, 6 = Sunday)
     const offset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-
-    // Go back to Monday
     startDay.setDate(startDay.getDate() - offset);
 
     for (let i = 0; i < 42; i++) {
@@ -210,15 +208,26 @@ function WorkoutCalendar({ selectedDate, onDateSelect }: WorkoutCalendarProps) {
       d.setDate(startDay.getDate() + i);
       const dateStr = d.toISOString().slice(0, 10);
       const ws = monthWorkouts.filter((w: any) => w.log_date === dateStr);
-      const vol = ws.reduce((sum: number, w: any) => {
-        return sum + (w.workout_sets || []).reduce((s: number, set: any) => {
-          return s + (Number(set.weight_kg) || 0) * (Number(set.reps) || 0);
-        }, 0);
-      }, 0);
-      days.push({ date: dateStr, workouts: ws, volume: vol });
+      const vol = ws.reduce((sum: number, w: any) =>
+        sum + (w.workout_sets || []).reduce((s: number, set: any) =>
+          s + (Number(set.weight_kg) || 0) * (Number(set.reps) || 0), 0), 0);
+
+      // Primary muscle by volume
+      const muscleVol: Partial<Record<MuscleGroup, number>> = {};
+      for (const w of ws) {
+        for (const s of w.workout_sets || []) {
+          const g = resolveMuscleGroup(s.exercise, tags);
+          if (!g) continue;
+          muscleVol[g] = (muscleVol[g] ?? 0) + (Number(s.weight_kg) || 0) * (Number(s.reps) || 0);
+        }
+      }
+      const topEntry = Object.entries(muscleVol).sort((a, b) => b[1] - a[1])[0];
+      const primaryMuscle = topEntry ? topEntry[0] as MuscleGroup : null;
+
+      days.push({ date: dateStr, workouts: ws, volume: vol, primaryMuscle });
     }
     return days;
-  }, [currentMonth, monthWorkouts]);
+  }, [currentMonth, monthWorkouts, tags]);
 
   // Calculate monthly stats
   const monthlyStats = useMemo(() => {
@@ -288,10 +297,6 @@ function WorkoutCalendar({ selectedDate, onDateSelect }: WorkoutCalendarProps) {
   // Week labels
   const weekLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  // Calculate volumes for intensity
-  const volumes = calendarDays.filter(d => d.volume > 0).map(d => d.volume);
-  const top25Threshold = volumes.length > 0 ? [...volumes].sort((a, b) => b - a)[Math.floor(volumes.length * 0.25)] : 0;
-
   return (
     <div>
       {/* Month navigation */}
@@ -335,26 +340,41 @@ function WorkoutCalendar({ selectedDate, onDateSelect }: WorkoutCalendarProps) {
             const isCurrentMonth = d.date >= monthStart && d.date <= monthEnd;
             const isToday = d.date === today;
             const hasWorkout = d.workouts.length > 0;
-            const isHighVolume = d.volume >= top25Threshold && d.volume > 0;
+            const isSelected = d.date === detailDate;
+            const isFuture = d.date > today;
+            const short = d.primaryMuscle ? MUSCLE_SHORT[d.primaryMuscle] : '';
+
+            function handleDayClick() {
+              onDateSelect(d.date);
+              if (hasWorkout) {
+                setDetailDate(d.date === detailDate ? null : d.date);
+              } else {
+                setDetailDate(null);
+                navigate('/workouts/new');
+              }
+            }
 
             return (
               <button
                 key={i}
-                onClick={() => hasWorkout && setDetailDate(d.date)}
-                disabled={!hasWorkout}
+                onClick={handleDayClick}
                 className={cn(
-                  'aspect-square rounded-lg flex flex-col items-center justify-center text-xs relative transition',
-                  isCurrentMonth ? 'text-foreground' : 'text-muted-foreground/40',
+                  'aspect-square rounded-lg flex flex-col items-center justify-center text-xs relative transition cursor-pointer hover:bg-secondary/80',
+                  !isCurrentMonth && 'text-muted-foreground/30',
+                  isCurrentMonth && isFuture && 'text-foreground/50',
+                  isCurrentMonth && !isFuture && 'text-foreground',
                   isToday && 'ring-2 ring-accent ring-offset-1 ring-offset-card',
-                  hasWorkout && 'cursor-pointer hover:bg-secondary'
+                  isSelected && hasWorkout && 'bg-foreground text-background'
                 )}
               >
                 <span className="font-medium">{new Date(d.date + 'T12:00:00').getDate()}</span>
                 {hasWorkout && (
                   <div className={cn(
-                    'h-2 w-2 rounded-full mt-0.5',
-                    isHighVolume ? 'bg-purple-600' : 'bg-purple-400'
-                  )} />
+                    'text-[7px] font-bold leading-none mt-0.5 px-0.5 rounded',
+                    isSelected ? 'text-background/80' : 'text-accent-foreground bg-accent/25'
+                  )}>
+                    {short || '·'}
+                  </div>
                 )}
               </button>
             );
@@ -399,17 +419,25 @@ function WorkoutCalendar({ selectedDate, onDateSelect }: WorkoutCalendarProps) {
         </div>
       </div>
 
-      {/* Day detail dialog */}
-      <Dialog open={!!detailDate} onOpenChange={(o) => !o && setDetailDate(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {detailDate && new Date(detailDate + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
-            </DialogTitle>
-          </DialogHeader>
-          {detailDate && <DayDetail date={detailDate} workouts={calendarDays.find(d => d.date === detailDate)?.workouts || []} />}
-        </DialogContent>
-      </Dialog>
+      {/* Day detail — inline card below calendar */}
+      {detailDate && (
+        <div className="bg-card border border-border rounded-2xl shadow-card overflow-hidden">
+          <div className="flex items-center justify-between px-4 pt-3 pb-2 border-b border-border">
+            <span className="text-sm font-semibold">
+              {new Date(detailDate + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+            </span>
+            <button
+              onClick={() => setDetailDate(null)}
+              className="h-7 w-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="p-4">
+            <DayDetail workouts={calendarDays.find(d => d.date === detailDate)?.workouts || []} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -423,31 +451,27 @@ function StatItem({ label, value, className }: { label: string; value: string; c
   );
 }
 
-function DayDetail({ date, workouts }: { date: string; workouts: any[] }) {
+function DayDetail({ workouts }: { workouts: any[] }) {
   const { data: tags = {} } = useExerciseTags();
 
-  const muscleGroups = useMemo(() => {
-    const groups = new Set<MuscleGroup>();
+  const muscleVolumeMap = useMemo(() => {
+    const vol: Record<string, number> = {};
+    let total = 0;
     for (const w of workouts) {
-      for (const set of w.workout_sets || []) {
-        const g = resolveMuscleGroup(set.exercise, tags);
-        if (g) groups.add(g);
+      for (const s of w.workout_sets || []) {
+        const g = resolveMuscleGroup(s.exercise, tags);
+        const label = g ? MUSCLE_LABEL[g] : 'General';
+        const v = (Number(s.weight_kg) || 0) * (Number(s.reps) || 0);
+        vol[label] = (vol[label] ?? 0) + v;
+        total += v;
       }
     }
-    return Array.from(groups).map(g => MUSCLE_LABEL[g]);
+    return { vol, total };
   }, [workouts, tags]);
 
-  const totalVolume = useMemo(() => {
-    return workouts.reduce((sum, w) => {
-      return sum + (w.workout_sets || []).reduce((s: number, set: any) => {
-        return s + (Number(set.weight_kg) || 0) * (Number(set.reps) || 0);
-      }, 0);
-    }, 0);
-  }, [workouts]);
-
-  const totalSets = useMemo(() => {
-    return workouts.reduce((sum, w) => sum + (w.workout_sets?.length || 0), 0);
-  }, [workouts]);
+  const totalSets = workouts.reduce((sum, w) => sum + (w.workout_sets?.length || 0), 0);
+  const totalReps = workouts.reduce((sum, w) =>
+    sum + (w.workout_sets || []).reduce((s: number, set: any) => s + (Number(set.reps) || 0), 0), 0);
 
   if (workouts.length === 0) {
     return <p className="text-muted-foreground text-sm">No workouts on this day.</p>;
@@ -455,28 +479,44 @@ function DayDetail({ date, workouts }: { date: string; workouts: any[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         <div className="bg-secondary rounded-lg p-2 text-center">
-          <div className="text-[10px] uppercase text-muted-foreground">Volume</div>
-          <div className="text-sm font-bold tabular-nums">{Math.round(totalVolume).toLocaleString()} kg</div>
+          <div className="text-[9px] uppercase text-muted-foreground">Volume</div>
+          <div className="text-sm font-bold tabular-nums">{Math.round(muscleVolumeMap.total).toLocaleString()}</div>
+          <div className="text-[9px] text-muted-foreground">kg·reps</div>
         </div>
         <div className="bg-secondary rounded-lg p-2 text-center">
-          <div className="text-[10px] uppercase text-muted-foreground">Sets</div>
+          <div className="text-[9px] uppercase text-muted-foreground">Sets</div>
           <div className="text-sm font-bold tabular-nums">{totalSets}</div>
         </div>
         <div className="bg-secondary rounded-lg p-2 text-center">
-          <div className="text-[10px] uppercase text-muted-foreground">Sessions</div>
+          <div className="text-[9px] uppercase text-muted-foreground">Reps</div>
+          <div className="text-sm font-bold tabular-nums">{totalReps}</div>
+        </div>
+        <div className="bg-secondary rounded-lg p-2 text-center">
+          <div className="text-[9px] uppercase text-muted-foreground">Sessions</div>
           <div className="text-sm font-bold tabular-nums">{workouts.length}</div>
         </div>
       </div>
 
-      {muscleGroups.length > 0 && (
+      {muscleVolumeMap.total > 0 && (
         <div>
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Muscle Groups</div>
-          <div className="flex flex-wrap gap-1">
-            {muscleGroups.map(g => (
-              <span key={g} className="text-xs bg-accent/20 text-accent-foreground px-2 py-0.5 rounded-full">{g}</span>
-            ))}
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">Muscle Distribution</div>
+          <div className="space-y-1.5">
+            {Object.entries(muscleVolumeMap.vol)
+              .sort((a, b) => b[1] - a[1])
+              .map(([label, vol]) => {
+                const pct = Math.round((vol / muscleVolumeMap.total) * 100);
+                return (
+                  <div key={label} className="flex items-center gap-2">
+                    <span className="text-xs w-20 shrink-0 font-medium">{label}</span>
+                    <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                      <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="text-[10px] tabular-nums text-muted-foreground w-7 text-right">{pct}%</span>
+                  </div>
+                );
+              })}
           </div>
         </div>
       )}

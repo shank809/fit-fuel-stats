@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import PageHeader from '@/components/PageHeader';
 import DayStrip from '@/components/DayStrip';
+import { DateBanner } from '@/components/DateBanner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
@@ -17,7 +18,7 @@ export default function Steps() {
   const { user } = useAuth();
   const { data: profile } = useProfile();
   const qc = useQueryClient();
-  const { selectedDate: date, setSelectedDate: setDate } = useDate();
+  const { selectedDate: date, setSelectedDate: setDate, resetToToday } = useDate();
   const [val, setVal] = useState('');
 
   const { data: dayData } = useQuery({
@@ -65,6 +66,7 @@ export default function Steps() {
       <PageHeader title="Steps" subtitle={subtitle} />
 
       <DayStrip date={date} onChange={setDate} />
+      <DateBanner date={date} onGoToToday={resetToToday} />
 
       <section className="bg-card border border-border rounded-3xl p-6 shadow-card text-center">
         <Footprints className="h-8 w-8 mx-auto text-accent mb-2" />

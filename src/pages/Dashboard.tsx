@@ -1,14 +1,16 @@
 import { Link } from 'react-router-dom';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import PageHeader from '@/components/PageHeader';
 import CalorieRing from '@/components/CalorieRing';
 import MacroBar from '@/components/MacroBar';
-import DayStrip, { last7Days } from '@/components/DayStrip';
+import DayStrip from '@/components/DayStrip';
+import { CalendarModal } from '@/components/CalendarModal';
+import { DateBanner } from '@/components/DateBanner';
 import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
 import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/useDailyData';
 import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
-import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, ChartBar as BarChart3, CalendarRange, Clock, TrendingUp } from 'lucide-react';
+import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, ChartBar as BarChart3, CalendarRange, TrendingUp, Calendar } from 'lucide-react';
 import { todayISO, computeDynamicTargets, type WorkoutSetLike } from '@/lib/macros';
 import { addDaysISO } from '@/lib/dateRange';
 import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
@@ -28,13 +30,11 @@ function formatDateLabel(iso: string) {
 
 export default function Dashboard() {
   const today = todayISO();
-  const { selectedDate: date, setSelectedDate: setDate } = useDate();
-  const days = useMemo(() => last7Days(), []);
-  const idx = days.indexOf(date);
-  const canPrev = idx > 0;
-  const canNext = idx < days.length - 1;
-  const goPrev = () => canPrev && setDate(days[idx - 1]);
-  const goNext = () => canNext && setDate(days[idx + 1]);
+  const { selectedDate: date, setSelectedDate: setDate, resetToToday } = useDate();
+  const [calOpen, setCalOpen] = useState(false);
+  const canNext = date < today;
+  const goPrev = () => setDate(addDaysISO(date, -1));
+  const goNext = () => canNext && setDate(addDaysISO(date, 1));
 
   const touchStartX = useRef<number | null>(null);
   const onTouchStart = (e: React.TouchEvent) => { touchStartX.current = e.touches[0].clientX; };
@@ -88,12 +88,29 @@ export default function Dashboard() {
 
   return (
     <div className="px-5">
+      {calOpen && (
+        <CalendarModal
+          selectedDate={date}
+          onSelectDate={setDate}
+          onClose={() => setCalOpen(false)}
+        />
+      )}
       <PageHeader
         title={profile?.display_name ? `Hi, ${profile.display_name}` : 'Today'}
         subtitle={formatDateLabel(date)}
+        right={
+          <button
+            onClick={() => setCalOpen(true)}
+            className="h-9 w-9 rounded-full flex items-center justify-center bg-secondary hover:bg-muted text-muted-foreground hover:text-foreground transition"
+            aria-label="Open calendar"
+          >
+            <Calendar className="h-5 w-5" />
+          </button>
+        }
       />
 
       <DayStrip date={date} onChange={setDate} />
+      <DateBanner date={date} onGoToToday={resetToToday} />
 
       {fastingLabel && (
         <p className="text-xs text-muted-foreground mb-4 text-center tabular-nums">
@@ -155,8 +172,7 @@ export default function Dashboard() {
       >
         <button
           onClick={goPrev}
-          disabled={!canPrev}
-          className="absolute left-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full bg-secondary text-foreground disabled:opacity-30 active:scale-95 transition"
+          className="absolute left-2 top-1/2 -translate-y-1/2 h-9 w-9 grid place-items-center rounded-full bg-secondary text-foreground active:scale-95 transition"
           aria-label="Previous day"
         >
           <ChevronLeft className="h-4 w-4" />
