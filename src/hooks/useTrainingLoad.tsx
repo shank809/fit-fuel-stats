@@ -61,8 +61,8 @@ export function useTrainingLoad(): {
             exercise: set.exercise || 'General',
             weight_kg: set.weight_kg,
             reps: set.reps,
-            sets: set.sets,
-            rpe: set.rpe,
+            sets: 1,
+            rpe: null,
           });
         }
 
