@@ -361,7 +361,18 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
     onError: (e: any) => toast.error(e.message),
   });
 
-  const pastDays = last7Days().filter(d => d !== date).reverse();
+  const pastDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(date + 'T00:00:00');
+    d.setDate(d.getDate() - (i + 1));
+    return d.toISOString().slice(0, 10);
+  });
+  const dayLabel = (d: string) => {
+    const today = new Date(date + 'T00:00:00');
+    const target = new Date(d + 'T00:00:00');
+    const diff = Math.round((today.getTime() - target.getTime()) / 86400000);
+    if (diff === 1) return 'yesterday';
+    return `${diff}d ago`;
+  };
 
   return (
     <>
@@ -560,8 +571,9 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
 
       // Update times_used if from user_foods
       if (picked.source === 'user_food') {
-        await supabase.rpc('increment_user_food_usage', { food_id: picked.id });
+        await (supabase as any).rpc('increment_user_food_usage', { food_id: picked.id });
       }
+
 
       const { error } = await supabase.from('food_log').insert({
         user_id: user!.id,

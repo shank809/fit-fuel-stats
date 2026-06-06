@@ -391,7 +391,7 @@ function RecoveryIndicatorSection({ date }: { date: string }) {
 }
 
 function TrainingLoadSection({ date }: { date: string }) {
-  const { data: loads, isLoading } = useTrainingLoad(date);
+  const { data: loads, isLoading } = useTrainingLoad();
   if (isLoading || loads.length === 0) return null;
   return <TrainingLoadMap loads={loads} />;
 }

@@ -11,7 +11,7 @@ interface TrainingLoadMapProps {
 
 export function TrainingLoadMap({ loads, showDetails = true }: TrainingLoadMapProps) {
   const overall = getOverallLoadStatus(loads);
-  const overallIcon = overall.status === 'recovered' ? CheckCircle : overall.status === 'moderate' ? AlertTriangle : AlertCircle;
+  const OverallIcon = overall.status === 'recovered' ? CheckCircle : overall.status === 'moderate' ? AlertTriangle : AlertCircle;
   const overallColorClass = LOAD_COLORS[overall.status];
 
   // Filter and sort loads by ratio descending
@@ -38,7 +38,7 @@ export function TrainingLoadMap({ loads, showDetails = true }: TrainingLoadMapPr
       {/* Overall status */}
       <div className="bg-card border border-border rounded-2xl p-4 shadow-card">
         <div className="flex items-center gap-2 mb-2">
-          <overallIcon className={cn('h-4 w-4', overallColorClass.text)} />
+          <OverallIcon className={cn('h-4 w-4', overallColorClass.text)} />
           <span className="text-sm font-semibold">Training Load Status</span>
         </div>
         <p className="text-xs text-muted-foreground">{overall.message}</p>

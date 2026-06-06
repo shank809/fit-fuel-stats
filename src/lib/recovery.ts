@@ -104,6 +104,10 @@ export function calculateRecoveryScore(inputs: RecoveryInputs): RecoveryResult {
 
 function generateRecoveryMessage(score: number, inputs: RecoveryInputs, sameMuscle: boolean): string {
   const messages: string[] = [];
+  const proteinPct = inputs.yesterdayProteinTarget > 0
+    ? inputs.yesterdayProtein / inputs.yesterdayProteinTarget
+    : 0;
+
 
   if (score <= 4) {
     if (sameMuscle) {
@@ -139,9 +143,7 @@ function generateRecoveryMessage(score: number, inputs: RecoveryInputs, sameMusc
     }
   }
 
-  const proteinPct = inputs.yesterdayProteinTarget > 0
-    ? inputs.yesterdayProtein / inputs.yesterdayProteinTarget
-    : 0;
+
 
   return messages.join(' ');
 }

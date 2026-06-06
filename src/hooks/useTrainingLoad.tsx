@@ -44,7 +44,7 @@ export function useTrainingLoad(): {
         // Fetch sets including RPE
         const { data: sets, error: setsError } = await supabase
           .from('workout_sets')
-          .select('workout_id, exercise, weight_kg, reps, sets, rpe')
+          .select('workout_id, exercise, weight_kg, reps')
           .in('workout_id', workoutIds);
 
         if (setsError) throw setsError;
@@ -61,8 +61,8 @@ export function useTrainingLoad(): {
             exercise: set.exercise || 'General',
             weight_kg: set.weight_kg,
             reps: set.reps,
-            sets: set.sets,
-            rpe: set.rpe,
+            sets: 1,
+            rpe: null,
           });
         }
 
