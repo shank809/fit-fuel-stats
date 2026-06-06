@@ -23,6 +23,7 @@ export interface Profile {
   rest_fat_target: number | null;
   step_goal: number | null;
   auto_targets: boolean | null;
+  nvidia_api_key?: string | null;
 }
 
 export function useProfile() {
