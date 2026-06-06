@@ -571,8 +571,9 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
 
       // Update times_used if from user_foods
       if (picked.source === 'user_food') {
-        await supabase.rpc('increment_user_food_usage', { food_id: picked.id });
+        await (supabase as any).rpc('increment_user_food_usage', { food_id: picked.id });
       }
+
 
       const { error } = await supabase.from('food_log').insert({
         user_id: user!.id,
