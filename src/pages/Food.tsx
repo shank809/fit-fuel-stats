@@ -361,7 +361,18 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
     onError: (e: any) => toast.error(e.message),
   });
 
-  const pastDays = last7Days().filter(d => d !== date).reverse();
+  const pastDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(date + 'T00:00:00');
+    d.setDate(d.getDate() - (i + 1));
+    return d.toISOString().slice(0, 10);
+  });
+  const dayLabel = (d: string) => {
+    const today = new Date(date + 'T00:00:00');
+    const target = new Date(d + 'T00:00:00');
+    const diff = Math.round((today.getTime() - target.getTime()) / 86400000);
+    if (diff === 1) return 'yesterday';
+    return `${diff}d ago`;
+  };
 
   return (
     <>
