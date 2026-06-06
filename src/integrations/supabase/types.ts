@@ -147,9 +147,8 @@ export type Database = {
           created_at: string
           id: string
           items: Json
-          meal: string | null
+          meal: string
           name: string
-          source_meal: string | null
           updated_at: string
           user_id: string
         }
@@ -157,9 +156,8 @@ export type Database = {
           created_at?: string
           id?: string
           items?: Json
-          meal?: string | null
+          meal: string
           name: string
-          source_meal?: string | null
           updated_at?: string
           user_id: string
         }
@@ -167,9 +165,8 @@ export type Database = {
           created_at?: string
           id?: string
           items?: Json
-          meal?: string | null
+          meal?: string
           name?: string
-          source_meal?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -184,14 +181,11 @@ export type Database = {
           carbs_target: number | null
           created_at: string
           display_name: string | null
-          eating_window_end: string | null
-          eating_window_start: string | null
           email: string | null
           fat_target: number | null
           goal: string | null
           height_cm: number | null
           id: string
-          nvidia_api_key: string | null
           protein_target: number | null
           rest_calorie_target: number | null
           rest_carbs_target: number | null
@@ -210,14 +204,11 @@ export type Database = {
           carbs_target?: number | null
           created_at?: string
           display_name?: string | null
-          eating_window_end?: string | null
-          eating_window_start?: string | null
           email?: string | null
           fat_target?: number | null
           goal?: string | null
           height_cm?: number | null
           id: string
-          nvidia_api_key?: string | null
           protein_target?: number | null
           rest_calorie_target?: number | null
           rest_carbs_target?: number | null
@@ -236,14 +227,11 @@ export type Database = {
           carbs_target?: number | null
           created_at?: string
           display_name?: string | null
-          eating_window_end?: string | null
-          eating_window_start?: string | null
           email?: string | null
           fat_target?: number | null
           goal?: string | null
           height_cm?: number | null
           id?: string
-          nvidia_api_key?: string | null
           protein_target?: number | null
           rest_calorie_target?: number | null
           rest_carbs_target?: number | null
@@ -253,51 +241,6 @@ export type Database = {
           step_goal?: number | null
           updated_at?: string
           weight_kg?: number | null
-        }
-        Relationships: []
-      }
-      user_foods: {
-        Row: {
-          id: string
-          user_id: string
-          name: string
-          brand: string | null
-          serving_label: string
-          calories: number
-          protein: number
-          carbs: number
-          fat: number
-          times_used: number
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          user_id: string
-          name: string
-          brand?: string | null
-          serving_label?: string
-          calories: number
-          protein?: number
-          carbs?: number
-          fat?: number
-          times_used?: number
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          user_id?: string
-          name?: string
-          brand?: string | null
-          serving_label?: string
-          calories?: number
-          protein?: number
-          carbs?: number
-          fat?: number
-          times_used?: number
-          created_at?: string
-          updated_at?: string
         }
         Relationships: []
       }
