@@ -148,7 +148,7 @@ export function useRecoveryScore(date: string): {
     },
   });
 
-  return { data: data || null, isLoading, checkin: data?.checkin };
+  return { data: data || null, isLoading, checkin: (data as CombinedRecoveryResult | null)?.checkin };
 }
 
 function getMuscleGroups(sets: any[], tags: Record<string, MuscleGroup>): MuscleGroup[] {
