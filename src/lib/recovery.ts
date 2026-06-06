@@ -143,9 +143,7 @@ function generateRecoveryMessage(score: number, inputs: RecoveryInputs, sameMusc
     }
   }
 
-  const proteinPct = inputs.yesterdayProteinTarget > 0
-    ? inputs.yesterdayProtein / inputs.yesterdayProteinTarget
-    : 0;
+
 
   return messages.join(' ');
 }
