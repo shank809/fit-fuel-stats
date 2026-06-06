@@ -35,6 +35,48 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_checkin: {
+        Row: {
+          checkin_date: string
+          created_at: string
+          energy_level: number | null
+          hydration: boolean | null
+          id: string
+          sleep_hours: number | null
+          sleep_quality: number | null
+          soreness_level: number | null
+          stress_level: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          checkin_date?: string
+          created_at?: string
+          energy_level?: number | null
+          hydration?: boolean | null
+          id?: string
+          sleep_hours?: number | null
+          sleep_quality?: number | null
+          soreness_level?: number | null
+          stress_level?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          checkin_date?: string
+          created_at?: string
+          energy_level?: number | null
+          hydration?: boolean | null
+          id?: string
+          sleep_hours?: number | null
+          sleep_quality?: number | null
+          soreness_level?: number | null
+          stress_level?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       food_log: {
         Row: {
           calories: number
@@ -147,8 +189,9 @@ export type Database = {
           created_at: string
           id: string
           items: Json
-          meal: string
+          meal: string | null
           name: string
+          source_meal: string | null
           updated_at: string
           user_id: string
         }
@@ -156,8 +199,9 @@ export type Database = {
           created_at?: string
           id?: string
           items?: Json
-          meal: string
+          meal?: string | null
           name: string
+          source_meal?: string | null
           updated_at?: string
           user_id: string
         }
@@ -165,8 +209,9 @@ export type Database = {
           created_at?: string
           id?: string
           items?: Json
-          meal?: string
+          meal?: string | null
           name?: string
+          source_meal?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -186,6 +231,7 @@ export type Database = {
           goal: string | null
           height_cm: number | null
           id: string
+          nvidia_api_key: string | null
           protein_target: number | null
           rest_calorie_target: number | null
           rest_carbs_target: number | null
@@ -209,6 +255,7 @@ export type Database = {
           goal?: string | null
           height_cm?: number | null
           id: string
+          nvidia_api_key?: string | null
           protein_target?: number | null
           rest_calorie_target?: number | null
           rest_carbs_target?: number | null
@@ -232,6 +279,7 @@ export type Database = {
           goal?: string | null
           height_cm?: number | null
           id?: string
+          nvidia_api_key?: string | null
           protein_target?: number | null
           rest_calorie_target?: number | null
           rest_carbs_target?: number | null
@@ -342,6 +390,51 @@ export type Database = {
           exercise_name?: string
           id?: string
           muscle_group?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_foods: {
+        Row: {
+          brand: string | null
+          calories: number
+          carbs: number | null
+          created_at: string | null
+          fat: number | null
+          id: string
+          name: string
+          protein: number | null
+          serving_label: string | null
+          times_used: number | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          brand?: string | null
+          calories: number
+          carbs?: number | null
+          created_at?: string | null
+          fat?: number | null
+          id?: string
+          name: string
+          protein?: number | null
+          serving_label?: string | null
+          times_used?: number | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          brand?: string | null
+          calories?: number
+          carbs?: number | null
+          created_at?: string | null
+          fat?: number | null
+          id?: string
+          name?: string
+          protein?: number | null
+          serving_label?: string | null
+          times_used?: number | null
+          updated_at?: string | null
           user_id?: string
         }
         Relationships: []
