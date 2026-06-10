@@ -3,8 +3,10 @@ import { ChevronDown, ChevronUp, FileText, AlertCircle, CheckCircle2, TrendingDo
 import { sumMacros } from '@/hooks/useDailyData';
 import { resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup, type DynamicBreakdown } from '@/lib/macros';
 import { analyzeMealTimingForReport } from '@/lib/mealDistribution';
+import { useProfile } from '@/hooks/useProfile';
 
 type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks' | 'manual';
+type Diet = 'omnivore' | 'vegetarian' | 'vegan' | 'pescatarian';
 const MEAL_LABEL: Record<Meal, string> = {
   breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snacks: 'Snacks', manual: 'Manual',
 };
