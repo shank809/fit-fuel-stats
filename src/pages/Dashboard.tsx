@@ -288,10 +288,11 @@ export default function Dashboard() {
         <RecoveryIndicatorSection date={date} />
       </div>
 
-      {/* Training Load Section */}
+      {/* Training Load Summary (one-liner, tap → Workouts > Load) */}
       <div className="mt-4">
-        <TrainingLoadSection date={date} />
+        <TrainingLoadSummary />
       </div>
+
 
       {/* AI Coaching Section */}
       <div className="mt-4">
