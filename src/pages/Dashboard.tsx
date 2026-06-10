@@ -17,7 +17,7 @@ import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
 import DailyReport from '@/components/DailyReport';
 import { AICoaching } from '@/components/AICoaching';
 import { RecoveryIndicator } from '@/components/RecoveryIndicator';
-import { TrainingLoadMap } from '@/components/TrainingLoadMap';
+
 import { useRecoveryScore } from '@/hooks/useRecovery';
 import { useTrainingLoad } from '@/hooks/useTrainingLoad';
 
@@ -143,7 +143,7 @@ export default function Dashboard() {
           </div>
         </Link>
         <Link
-          to="/training-load"
+          to="/workouts?view=load"
           className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-card active:scale-[0.99] transition hover:bg-secondary/60"
         >
           <div className="h-9 w-9 rounded-xl bg-orange-100 dark:bg-orange-950/40 grid place-items-center shrink-0">
