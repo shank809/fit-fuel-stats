@@ -146,36 +146,36 @@ function ReportBody({ foods, workouts, steps, breakdown, tags }:
   // Tomorrow recommendations
   const recs: string[] = [];
   if (dProtein < -20) {
-    const sugg = suggestProtein(-dProtein, budget);
-    recs.push(`You were ${Math.round(-dProtein)}g short on protein — at ${suggestMealForProtein(byMeal)} tomorrow add ${sugg}.`);
+    const sugg = suggestProtein(-dProtein, budget, diet, byMeal);
+    recs.push(`Protein came in ${Math.round(-dProtein)}g short. Tomorrow try ${sugg}.`);
   }
   if (dFat > 15) {
     const fatTop = topBy('fat');
-    recs.push(`Fat was ${Math.round(dFat)}g over — ${MEAL_LABEL[fatTop.meal]} contributed most. Trim nuts/oils there tomorrow.`);
+    recs.push(`Fat was ${Math.round(dFat)}g over — ${MEAL_LABEL[fatTop.meal]} was the biggest source. Ease back on nuts, oils or cheese there tomorrow.`);
   }
   if (steps > 12000 && dCarbs < -50) {
-    const sugg = suggestCarb(-dCarbs, budget);
-    recs.push(`Steps were ${steps.toLocaleString()} but carbs were ${Math.round(-dCarbs)}g under target. Add ${sugg} at dinner.`);
+    const sugg = suggestCarb(-dCarbs, budget, diet);
+    recs.push(`You racked up ${steps.toLocaleString()} steps but were ${Math.round(-dCarbs)}g short on carbs. Tomorrow add ${sugg}.`);
   }
   if (isTrainingDay && !proteinAfterWorkoutsOk) {
-    const sugg = suggestProtein(25, budget);
-    recs.push(`${workoutsMissingPostProtein.length} workout${workoutsMissingPostProtein.length === 1 ? '' : 's'} had under ${MIN_PROTEIN_POST_WORKOUT}g total protein within 2h after — aim for ≥20g in that window to maximally stimulate MPS (Witard et al.). Next session: ${sugg} soon after training.`);
+    const sugg = suggestProtein(25, budget, diet, byMeal, 1);
+    recs.push(`${workoutsMissingPostProtein.length} workout${workoutsMissingPostProtein.length === 1 ? '' : 's'} had under ${MIN_PROTEIN_POST_WORKOUT}g protein in the 2h after. Next session, have ${sugg} soon after training.`);
   }
   if (timing.proteinGapOver5h && timing.maxGapHoursBetweenProteinMeals != null) {
-    recs.push(`Gap of ${timing.maxGapHoursBetweenProteinMeals.toFixed(1)}h between 20g+ protein meals — MPS wanes within ~3–5h; add a modest protein hit between those meals when you can.`);
+    recs.push(`Your protein meals were ${timing.maxGapHoursBetweenProteinMeals.toFixed(1)}h apart — try a small protein snack between them to keep recovery steady.`);
   }
   if (timing.dinnerOver45Pct) {
-    recs.push(`Dinner supplied over 45% of today’s calories — research often links heavy evening loads to less favourable body-composition patterns than spreading intake earlier.`);
+    recs.push(`Dinner was over 45% of today’s calories. Shifting some food earlier usually helps body composition.`);
   }
   if (timing.mealGapOver5h && timing.maxGapHoursBetweenConsecutiveMeals != null) {
-    recs.push(`${timing.maxGapHoursBetweenConsecutiveMeals.toFixed(1)}h between meals today — very long gaps can make steady amino acid delivery harder; consider a planned snack next time.`);
+    recs.push(`A ${timing.maxGapHoursBetweenConsecutiveMeals.toFixed(1)}h gap between meals is a lot — plan a snack to bridge it next time.`);
   }
   if (zeroProtein.length > 0) {
-    const sugg = suggestProtein(15, budget);
-    recs.push(`${zeroProtein.map(m => MEAL_LABEL[m.meal]).join(', ')} had no protein. Add ${sugg} to make it count.`);
+    const sugg = suggestProtein(15, budget, diet, byMeal, 1);
+    recs.push(`${zeroProtein.map(m => MEAL_LABEL[m.meal]).join(', ')} had no protein. A simple add: ${sugg}.`);
   }
   if (totals.calories < t.calories * 0.85) {
-    recs.push(`You were ${Math.round(t.calories - totals.calories)} kcal under target — under-eating on ${isTrainingDay ? 'training' : 'rest'} days slows recovery. Add a balanced snack.`);
+    recs.push(`You came in ${Math.round(t.calories - totals.calories)} kcal under target — under-eating on ${isTrainingDay ? 'training' : 'rest'} days slows recovery. Add a balanced snack.`);
   }
   if (recs.length === 0) recs.push('Solid day overall — keep this template going tomorrow.');
 
