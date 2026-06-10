@@ -3,8 +3,10 @@ import { ChevronDown, ChevronUp, FileText, AlertCircle, CheckCircle2, TrendingDo
 import { sumMacros } from '@/hooks/useDailyData';
 import { resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup, type DynamicBreakdown } from '@/lib/macros';
 import { analyzeMealTimingForReport } from '@/lib/mealDistribution';
+import { useProfile } from '@/hooks/useProfile';
 
 type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks' | 'manual';
+type Diet = 'omnivore' | 'vegetarian' | 'vegan' | 'pescatarian';
 const MEAL_LABEL: Record<Meal, string> = {
   breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snacks: 'Snacks', manual: 'Manual',
 };
@@ -68,6 +70,8 @@ function Notice({ text }: { text: string }) {
 
 function ReportBody({ foods, workouts, steps, breakdown, tags }:
   { foods: any[]; workouts: any[]; steps: number; breakdown: DynamicBreakdown; tags: Record<string, MuscleGroup> }) {
+  const { data: profile } = useProfile();
+  const diet: Diet = (profile?.dietary_preference as Diet) || 'omnivore';
 
   const totals = sumMacros(foods);
   const t = breakdown.targets;
@@ -142,36 +146,36 @@ function ReportBody({ foods, workouts, steps, breakdown, tags }:
   // Tomorrow recommendations
   const recs: string[] = [];
   if (dProtein < -20) {
-    const sugg = suggestProtein(-dProtein, budget);
-    recs.push(`You were ${Math.round(-dProtein)}g short on protein — at ${suggestMealForProtein(byMeal)} tomorrow add ${sugg}.`);
+    const sugg = suggestProtein(-dProtein, budget, diet, byMeal);
+    recs.push(`Protein came in ${Math.round(-dProtein)}g short. Tomorrow try ${sugg}.`);
   }
   if (dFat > 15) {
     const fatTop = topBy('fat');
-    recs.push(`Fat was ${Math.round(dFat)}g over — ${MEAL_LABEL[fatTop.meal]} contributed most. Trim nuts/oils there tomorrow.`);
+    recs.push(`Fat was ${Math.round(dFat)}g over — ${MEAL_LABEL[fatTop.meal]} was the biggest source. Ease back on nuts, oils or cheese there tomorrow.`);
   }
   if (steps > 12000 && dCarbs < -50) {
-    const sugg = suggestCarb(-dCarbs, budget);
-    recs.push(`Steps were ${steps.toLocaleString()} but carbs were ${Math.round(-dCarbs)}g under target. Add ${sugg} at dinner.`);
+    const sugg = suggestCarb(-dCarbs, budget, diet);
+    recs.push(`You racked up ${steps.toLocaleString()} steps but were ${Math.round(-dCarbs)}g short on carbs. Tomorrow add ${sugg}.`);
   }
   if (isTrainingDay && !proteinAfterWorkoutsOk) {
-    const sugg = suggestProtein(25, budget);
-    recs.push(`${workoutsMissingPostProtein.length} workout${workoutsMissingPostProtein.length === 1 ? '' : 's'} had under ${MIN_PROTEIN_POST_WORKOUT}g total protein within 2h after — aim for ≥20g in that window to maximally stimulate MPS (Witard et al.). Next session: ${sugg} soon after training.`);
+    const sugg = suggestProtein(25, budget, diet, byMeal, 1);
+    recs.push(`${workoutsMissingPostProtein.length} workout${workoutsMissingPostProtein.length === 1 ? '' : 's'} had under ${MIN_PROTEIN_POST_WORKOUT}g protein in the 2h after. Next session, have ${sugg} soon after training.`);
   }
   if (timing.proteinGapOver5h && timing.maxGapHoursBetweenProteinMeals != null) {
-    recs.push(`Gap of ${timing.maxGapHoursBetweenProteinMeals.toFixed(1)}h between 20g+ protein meals — MPS wanes within ~3–5h; add a modest protein hit between those meals when you can.`);
+    recs.push(`Your protein meals were ${timing.maxGapHoursBetweenProteinMeals.toFixed(1)}h apart — try a small protein snack between them to keep recovery steady.`);
   }
   if (timing.dinnerOver45Pct) {
-    recs.push(`Dinner supplied over 45% of today’s calories — research often links heavy evening loads to less favourable body-composition patterns than spreading intake earlier.`);
+    recs.push(`Dinner was over 45% of today’s calories. Shifting some food earlier usually helps body composition.`);
   }
   if (timing.mealGapOver5h && timing.maxGapHoursBetweenConsecutiveMeals != null) {
-    recs.push(`${timing.maxGapHoursBetweenConsecutiveMeals.toFixed(1)}h between meals today — very long gaps can make steady amino acid delivery harder; consider a planned snack next time.`);
+    recs.push(`A ${timing.maxGapHoursBetweenConsecutiveMeals.toFixed(1)}h gap between meals is a lot — plan a snack to bridge it next time.`);
   }
   if (zeroProtein.length > 0) {
-    const sugg = suggestProtein(15, budget);
-    recs.push(`${zeroProtein.map(m => MEAL_LABEL[m.meal]).join(', ')} had no protein. Add ${sugg} to make it count.`);
+    const sugg = suggestProtein(15, budget, diet, byMeal, 1);
+    recs.push(`${zeroProtein.map(m => MEAL_LABEL[m.meal]).join(', ')} had no protein. A simple add: ${sugg}.`);
   }
   if (totals.calories < t.calories * 0.85) {
-    recs.push(`You were ${Math.round(t.calories - totals.calories)} kcal under target — under-eating on ${isTrainingDay ? 'training' : 'rest'} days slows recovery. Add a balanced snack.`);
+    recs.push(`You came in ${Math.round(t.calories - totals.calories)} kcal under target — under-eating on ${isTrainingDay ? 'training' : 'rest'} days slows recovery. Add a balanced snack.`);
   }
   if (recs.length === 0) recs.push('Solid day overall — keep this template going tomorrow.');
 
@@ -202,7 +206,12 @@ function ReportBody({ foods, workouts, steps, breakdown, tags }:
         <div className="space-y-2">
           <MacroRow label="Protein" consumed={totals.protein} target={t.protein} delta={dProtein}
             advice={
-              dProtein < -10 ? `Add one more protein source tomorrow — 150g tofu, 3 eggs or 200g paneer would close this gap.`
+              dProtein < -10 ? (
+                diet === 'vegan' ? `A bit short. Tomorrow lean on tofu, tempeh, lentils or a plant protein scoop spread across two meals.`
+                : diet === 'vegetarian' ? `A bit short. Tomorrow add Greek yoghurt, eggs, paneer or tofu across two meals.`
+                : diet === 'pescatarian' ? `A bit short. Tomorrow add salmon, tuna, eggs or Greek yoghurt across two meals.`
+                : `A bit short. Tomorrow add chicken, salmon, eggs or Greek yoghurt across two meals.`
+              )
               : dProtein > 30 ? `Plenty of protein — no need to push higher.`
               : `Right on point.`
             } />
@@ -300,62 +309,143 @@ function ReportBody({ foods, workouts, steps, breakdown, tags }:
   );
 }
 
-function suggestMealForProtein(byMeal: Record<Meal, any[]>): string {
-  const lowest = TRACKED_MEALS
-    .map(m => ({ m, p: sumMacros(byMeal[m]).protein, count: byMeal[m].length }))
-    .filter(x => x.count > 0)
-    .sort((a, b) => a.p - b.p)[0];
-  return lowest ? MEAL_LABEL[lowest.m].toLowerCase() : 'dinner';
-}
-
 type Budget = { calories: number; protein: number; carbs: number; fat: number };
+type FoodOpt = {
+  name: string;
+  unit: 'g' | 'scoop' | 'egg' | 'banana' | 'cup';
+  per: { p: number; c: number; f: number; kcal: number };
+  diets: Diet[];
+};
 
-const PROTEIN_OPTS = [
-  { name: 'Greek yoghurt', unit: 'g',     per: { p: 0.10, c: 0.04, f: 0.04,  kcal: 0.97 } },
-  { name: 'tofu (firm)',   unit: 'g',     per: { p: 0.15, c: 0.02, f: 0.08,  kcal: 1.45 } },
-  { name: 'paneer',        unit: 'g',     per: { p: 0.18, c: 0.03, f: 0.20,  kcal: 2.65 } },
-  { name: 'cooked lentils',unit: 'g',     per: { p: 0.09, c: 0.20, f: 0.004, kcal: 1.16 } },
-  { name: 'whey scoop',    unit: 'scoop', per: { p: 24,   c: 3,    f: 1.5,   kcal: 120  } },
-  { name: 'egg',           unit: 'egg',   per: { p: 6,    c: 0.5,  f: 5,     kcal: 72   } },
-];
-const CARB_OPTS = [
-  { name: 'cooked rice',  unit: 'g',      per: { p: 0.027, c: 0.28, f: 0.003, kcal: 1.30 } },
-  { name: 'cooked oats',  unit: 'g',      per: { p: 0.025, c: 0.12, f: 0.015, kcal: 0.71 } },
-  { name: 'sweet potato', unit: 'g',      per: { p: 0.016, c: 0.20, f: 0.001, kcal: 0.86 } },
-  { name: 'banana',       unit: 'banana', per: { p: 1.3,   c: 27,   f: 0.3,   kcal: 105  } },
+const PROTEIN_OPTS: FoodOpt[] = [
+  { name: 'Greek yoghurt',     unit: 'g',     per: { p: 0.10, c: 0.04, f: 0.04,  kcal: 0.97 }, diets: ['omnivore','vegetarian','pescatarian'] },
+  { name: 'tofu (firm)',       unit: 'g',     per: { p: 0.15, c: 0.02, f: 0.08,  kcal: 1.45 }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'tempeh',            unit: 'g',     per: { p: 0.19, c: 0.09, f: 0.11,  kcal: 1.92 }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'cooked lentils',    unit: 'g',     per: { p: 0.09, c: 0.20, f: 0.004, kcal: 1.16 }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'cooked chickpeas',  unit: 'g',     per: { p: 0.09, c: 0.27, f: 0.026, kcal: 1.64 }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'edamame',           unit: 'g',     per: { p: 0.11, c: 0.10, f: 0.05,  kcal: 1.22 }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'paneer',            unit: 'g',     per: { p: 0.18, c: 0.03, f: 0.20,  kcal: 2.65 }, diets: ['omnivore','vegetarian','pescatarian'] },
+  { name: 'cottage cheese',    unit: 'g',     per: { p: 0.11, c: 0.03, f: 0.04,  kcal: 0.98 }, diets: ['omnivore','vegetarian','pescatarian'] },
+  { name: 'plant protein scoop', unit: 'scoop', per: { p: 22, c: 3, f: 2, kcal: 120 },         diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'whey scoop',        unit: 'scoop', per: { p: 24,   c: 3,    f: 1.5,   kcal: 120  }, diets: ['omnivore','vegetarian','pescatarian'] },
+  { name: 'egg',               unit: 'egg',   per: { p: 6,    c: 0.5,  f: 5,     kcal: 72   }, diets: ['omnivore','vegetarian','pescatarian'] },
+  { name: 'salmon fillet',     unit: 'g',     per: { p: 0.22, c: 0,    f: 0.12,  kcal: 2.08 }, diets: ['omnivore','pescatarian'] },
+  { name: 'tuna',              unit: 'g',     per: { p: 0.25, c: 0,    f: 0.01,  kcal: 1.16 }, diets: ['omnivore','pescatarian'] },
+  { name: 'chicken breast',    unit: 'g',     per: { p: 0.31, c: 0,    f: 0.036, kcal: 1.65 }, diets: ['omnivore'] },
+  { name: 'lean beef',         unit: 'g',     per: { p: 0.26, c: 0,    f: 0.10,  kcal: 1.92 }, diets: ['omnivore'] },
 ];
 
-function fits(amount: number, per: any, b: Budget) {
-  return per.kcal * amount <= b.calories + 30
-      && per.f * amount    <= b.fat + 3
-      && per.c * amount    <= b.carbs + 10;
+const CARB_OPTS: FoodOpt[] = [
+  { name: 'cooked rice',   unit: 'g',      per: { p: 0.027, c: 0.28, f: 0.003, kcal: 1.30 }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'cooked oats',   unit: 'g',      per: { p: 0.025, c: 0.12, f: 0.015, kcal: 0.71 }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'sweet potato',  unit: 'g',      per: { p: 0.016, c: 0.20, f: 0.001, kcal: 0.86 }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'wholegrain pasta', unit: 'g',   per: { p: 0.055, c: 0.30, f: 0.011, kcal: 1.50 }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+  { name: 'banana',        unit: 'banana', per: { p: 1.3,   c: 27,   f: 0.3,   kcal: 105  }, diets: ['omnivore','vegetarian','vegan','pescatarian'] },
+];
+
+const MAX_PROTEIN_PER_SUGGESTION = 35; // g
+const MAX_CARB_PER_SUGGESTION = 50; // g
+const MAX_GAP_FRACTION = 0.6;
+
+function formatAmount(o: FoodOpt, rounded: number): string {
+  if (o.unit === 'g') return `${rounded}g ${o.name}`;
+  return `${rounded} ${o.name}${rounded > 1 ? 's' : ''}`;
 }
 
-function suggestProtein(needG: number, b: Budget): string {
-  for (const o of PROTEIN_OPTS) {
-    const amt = needG / o.per.p;
-    const rounded = o.unit === 'g' ? Math.round(amt / 10) * 10 : Math.max(1, Math.round(amt));
-    if (rounded <= 0) continue;
-    if (fits(rounded, o.per, b)) {
-      if (o.unit === 'g') return `${rounded}g ${o.name}`;
-      return `${rounded} ${o.name}${rounded > 1 ? 's' : ''}`;
+function lowestProteinMeals(byMeal: Record<Meal, any[]>, count: number): Meal[] {
+  return TRACKED_MEALS
+    .map(m => ({ m, p: sumMacros(byMeal[m]).protein, c: byMeal[m].length }))
+    .sort((a, b) => a.p - b.p)
+    .slice(0, count)
+    .map(x => x.m);
+}
+
+// Build N protein suggestions across different meals, each capped at MAX_PROTEIN_PER_SUGGESTION
+// and at MAX_GAP_FRACTION of the total gap. Filtered by dietary preference.
+function suggestProtein(
+  needG: number,
+  b: Budget,
+  diet: Diet,
+  byMeal: Record<Meal, any[]>,
+  forceCount?: number,
+): string {
+  const pool = PROTEIN_OPTS.filter(o => o.diets.includes(diet));
+  const perItemCap = Math.min(MAX_PROTEIN_PER_SUGGESTION, Math.round(needG * MAX_GAP_FRACTION));
+  const targetCount = forceCount ?? (needG > 30 ? 3 : needG > 18 ? 2 : 1);
+  const perItemTarget = Math.min(perItemCap, Math.max(10, Math.round(needG / targetCount)));
+  const meals = lowestProteinMeals(byMeal, targetCount);
+
+  const remaining = { ...b };
+  const picks: string[] = [];
+  const usedNames = new Set<string>();
+
+  for (let i = 0; i < targetCount; i++) {
+    let chosen: { text: string; mealLabel: string } | null = null;
+    for (const o of pool) {
+      if (usedNames.has(o.name)) continue;
+      const amtRaw = perItemTarget / o.per.p;
+      const rounded = o.unit === 'g' ? Math.max(20, Math.round(amtRaw / 10) * 10) : Math.max(1, Math.round(amtRaw));
+      if (rounded <= 0) continue;
+      const proteinDelivered = rounded * o.per.p;
+      if (proteinDelivered > perItemCap + 3) continue;
+      // Per-item must fit comfortably in remaining day budget
+      if (o.per.kcal * rounded > remaining.calories + 50) continue;
+      if (o.per.f   * rounded > remaining.fat + 5) continue;
+      if (o.per.c   * rounded > remaining.carbs + 15) continue;
+      const ml = meals[i] ? MEAL_LABEL[meals[i]].toLowerCase() : 'snack time';
+      chosen = { text: formatAmount(o, rounded), mealLabel: ml };
+      usedNames.add(o.name);
+      remaining.calories = Math.max(0, remaining.calories - o.per.kcal * rounded);
+      remaining.fat      = Math.max(0, remaining.fat - o.per.f * rounded);
+      remaining.carbs    = Math.max(0, remaining.carbs - o.per.c * rounded);
+      break;
+    }
+    if (chosen) picks.push(`${chosen.text} at ${chosen.mealLabel}`);
+  }
+
+  if (picks.length === 0) {
+    return `a ${diet === 'vegan' ? 'plant' : diet === 'vegetarian' ? 'plant, egg or dairy' : 'lean'} protein source (~${Math.round(Math.min(needG, perItemCap))}g) that fits your remaining calories`;
+  }
+  if (picks.length === 1) return picks[0];
+  if (picks.length === 2) return `${picks[0]} and ${picks[1]}`;
+  return `${picks.slice(0, -1).join(', ')} and ${picks[picks.length - 1]}`;
+}
+
+// Carbs: split across up to 2 meals, each capped at MAX_CARB_PER_SUGGESTION and 60% of gap
+function suggestCarb(needG: number, b: Budget, diet: Diet): string {
+  const pool = CARB_OPTS.filter(o => o.diets.includes(diet));
+  const perItemCap = Math.min(MAX_CARB_PER_SUGGESTION, Math.round(needG * MAX_GAP_FRACTION));
+  const splits = needG > 60 ? 2 : 1;
+  const perItemTarget = Math.min(perItemCap, Math.max(20, Math.round(needG / splits)));
+  const mealLabels = splits === 2 ? ['lunch', 'dinner'] : ['dinner'];
+
+  const remaining = { ...b };
+  const picks: string[] = [];
+  const usedNames = new Set<string>();
+
+  for (let i = 0; i < splits; i++) {
+    for (const o of pool) {
+      if (usedNames.has(o.name)) continue;
+      const amtRaw = perItemTarget / o.per.c;
+      const rounded = o.unit === 'g' ? Math.max(30, Math.round(amtRaw / 10) * 10) : Math.max(1, Math.round(amtRaw));
+      if (rounded <= 0) continue;
+      const carbsDelivered = rounded * o.per.c;
+      if (carbsDelivered > perItemCap + 5) continue;
+      if (o.per.kcal * rounded > remaining.calories + 50) continue;
+      if (o.per.f   * rounded > remaining.fat + 5) continue;
+      picks.push(`${formatAmount(o, rounded)} at ${mealLabels[i]}`);
+      usedNames.add(o.name);
+      remaining.calories = Math.max(0, remaining.calories - o.per.kcal * rounded);
+      remaining.fat      = Math.max(0, remaining.fat - o.per.f * rounded);
+      break;
     }
   }
-  return `a lean protein source (~${Math.round(needG)}g) within today's calorie budget`;
+
+  if (picks.length === 0) return `extra carbs (~${Math.round(Math.min(needG, perItemCap))}g) that fit your remaining calories`;
+  if (picks.length === 1) return picks[0];
+  return `${picks[0]} and ${picks[1]}`;
 }
 
-function suggestCarb(needG: number, b: Budget): string {
-  for (const o of CARB_OPTS) {
-    const amt = needG / o.per.c;
-    const rounded = o.unit === 'g' ? Math.round(amt / 10) * 10 : Math.max(1, Math.round(amt));
-    if (rounded <= 0) continue;
-    if (fits(rounded, o.per, b)) {
-      if (o.unit === 'g') return `${rounded}g ${o.name}`;
-      return `${rounded} ${o.name}${rounded > 1 ? 's' : ''}`;
-    }
-  }
-  return `extra carbs (~${Math.round(needG)}g) that fit your remaining calorie budget`;
-}
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">{children}</h3>;

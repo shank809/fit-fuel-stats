@@ -11,13 +11,13 @@ import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/
 import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
 import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, ChartBar as BarChart3, CalendarRange, TrendingUp, Calendar } from 'lucide-react';
-import { todayISO, computeDynamicTargets, type WorkoutSetLike } from '@/lib/macros';
+import { todayISO, computeDynamicTargets, MUSCLE_LABEL, type WorkoutSetLike } from '@/lib/macros';
 import { addDaysISO } from '@/lib/dateRange';
 import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
 import DailyReport from '@/components/DailyReport';
 import { AICoaching } from '@/components/AICoaching';
 import { RecoveryIndicator } from '@/components/RecoveryIndicator';
-import { TrainingLoadMap } from '@/components/TrainingLoadMap';
+
 import { useRecoveryScore } from '@/hooks/useRecovery';
 import { useTrainingLoad } from '@/hooks/useTrainingLoad';
 
@@ -143,7 +143,7 @@ export default function Dashboard() {
           </div>
         </Link>
         <Link
-          to="/training-load"
+          to="/workouts?view=load"
           className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-card active:scale-[0.99] transition hover:bg-secondary/60"
         >
           <div className="h-9 w-9 rounded-xl bg-orange-100 dark:bg-orange-950/40 grid place-items-center shrink-0">
@@ -288,10 +288,11 @@ export default function Dashboard() {
         <RecoveryIndicatorSection date={date} />
       </div>
 
-      {/* Training Load Section */}
+      {/* Training Load Summary (one-liner, tap → Workouts > Load) */}
       <div className="mt-4">
-        <TrainingLoadSection date={date} />
+        <TrainingLoadSummary />
       </div>
+
 
       {/* AI Coaching Section */}
       <div className="mt-4">
@@ -390,8 +391,30 @@ function RecoveryIndicatorSection({ date }: { date: string }) {
   return <RecoveryIndicator result={recovery} />;
 }
 
-function TrainingLoadSection({ date }: { date: string }) {
+function TrainingLoadSummary() {
   const { data: loads, isLoading } = useTrainingLoad();
-  if (isLoading || loads.length === 0) return null;
-  return <TrainingLoadMap loads={loads} />;
+  if (isLoading || !loads || loads.length === 0) return null;
+  const high = loads.filter(l => l.status === 'high');
+  const moderate = loads.filter(l => l.status === 'moderate');
+  const under = loads.filter(l => l.status === 'undertrained');
+  const parts: string[] = [];
+  if (high.length) parts.push(`${MUSCLE_LABEL[high[0].muscle] || high[0].muscle}: high load`);
+  if (moderate.length && parts.length < 2) parts.push(`${MUSCLE_LABEL[moderate[0].muscle] || moderate[0].muscle}: moderate`);
+  if (under.length && parts.length < 2) parts.push(`${MUSCLE_LABEL[under[0].muscle] || under[0].muscle}: undertrained`);
+  if (parts.length === 0) parts.push('All muscle groups recovered');
+  return (
+    <Link
+      to="/workouts?view=load"
+      className="flex items-center justify-between gap-3 bg-card border border-border rounded-2xl p-4 shadow-card active:scale-[0.99] transition hover:bg-secondary/60"
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <TrendingUp className="h-4 w-4 text-orange-500 shrink-0" />
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Training load</div>
+          <div className="text-sm font-medium truncate">{parts.join(' · ')}</div>
+        </div>
+      </div>
+      <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+    </Link>
+  );
 }

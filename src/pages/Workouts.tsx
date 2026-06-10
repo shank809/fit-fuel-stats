@@ -1,5 +1,5 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { useState, useMemo } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState, useMemo, useEffect } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { DateBanner } from '@/components/DateBanner';
 import { Button } from '@/components/ui/button';
@@ -7,14 +7,16 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { Plus, Trash2, Dumbbell, Calendar, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Plus, Trash2, Dumbbell, Calendar, ChevronLeft, ChevronRight, X, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { todayISO, MUSCLE_LABEL, resolveMuscleGroup, type MuscleGroup } from '@/lib/macros';
 import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
+import { TrainingLoadMap } from '@/components/TrainingLoadMap';
+import { useTrainingLoad } from '@/hooks/useTrainingLoad';
 
-type ViewMode = 'log' | 'calendar';
+type ViewMode = 'log' | 'calendar' | 'load';
 
 const MUSCLE_SHORT: Record<MuscleGroup, string> = {
   chest: 'CH', back: 'BK', legs: 'LG', shoulders: 'SH',
@@ -22,8 +24,26 @@ const MUSCLE_SHORT: Record<MuscleGroup, string> = {
 };
 
 export default function Workouts() {
-  const [view, setView] = useState<ViewMode>('log');
+  const [params, setParams] = useSearchParams();
+  const initial = (params.get('view') as ViewMode) || 'log';
+  const [view, setView] = useState<ViewMode>(initial);
   const { selectedDate, setSelectedDate, resetToToday } = useDate();
+
+  useEffect(() => {
+    const v = params.get('view') as ViewMode | null;
+    if (v && v !== view) setView(v);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
+
+  const onChangeView = (v: ViewMode) => {
+    setView(v);
+    if (v === 'log') {
+      params.delete('view');
+    } else {
+      params.set('view', v);
+    }
+    setParams(params, { replace: true });
+  };
 
   return (
     <div className="px-5 pb-8">
@@ -33,27 +53,43 @@ export default function Workouts() {
         </Link>
       } />
 
-      <DateBanner date={selectedDate} onGoToToday={resetToToday} />
+      {view !== 'load' && <DateBanner date={selectedDate} onGoToToday={resetToToday} />}
 
       <div className="mb-4">
-        <ToggleGroup type="single" value={view} onValueChange={(v) => v && setView(v as ViewMode)} className="bg-secondary rounded-xl p-1 w-full grid grid-cols-2">
+        <ToggleGroup type="single" value={view} onValueChange={(v) => v && onChangeView(v as ViewMode)} className="bg-secondary rounded-xl p-1 w-full grid grid-cols-3">
           <ToggleGroupItem value="log" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-sm h-9">
             Log
           </ToggleGroupItem>
           <ToggleGroupItem value="calendar" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-sm h-9">
             <Calendar className="h-4 w-4 mr-1.5" /> Calendar
           </ToggleGroupItem>
+          <ToggleGroupItem value="load" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-sm h-9">
+            <TrendingUp className="h-4 w-4 mr-1.5" /> Load
+          </ToggleGroupItem>
         </ToggleGroup>
       </div>
 
-      {view === 'log' ? (
-        <WorkoutLog />
-      ) : (
-        <WorkoutCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate} />
-      )}
+      {view === 'log' && <WorkoutLog />}
+      {view === 'calendar' && <WorkoutCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate} />}
+      {view === 'load' && <WorkoutLoadView />}
     </div>
   );
 }
+
+function WorkoutLoadView() {
+  const { data: loads, isLoading } = useTrainingLoad();
+  if (isLoading) return <div className="text-muted-foreground text-sm py-12 text-center">Loading…</div>;
+  if (!loads || loads.length === 0) {
+    return (
+      <div className="text-center py-16 text-muted-foreground">
+        <TrendingUp className="h-10 w-10 mx-auto mb-3 opacity-40" />
+        <p className="text-sm">No training load data yet. Log a few workouts to see acute vs chronic load.</p>
+      </div>
+    );
+  }
+  return <TrainingLoadMap loads={loads} showDetails={true} />;
+}
+
 
 function WorkoutLog() {
   const { user } = useAuth();

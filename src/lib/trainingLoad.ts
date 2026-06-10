@@ -222,19 +222,55 @@ export function calculateTrainingLoad(
   return results.sort((a, b) => b.ratio - a.ratio);
 }
 
+// Map detailed sub-muscle keys used in EXERCISE_MUSCLE_MAP to canonical MuscleGroup buckets
+const SUBMUSCLE_TO_GROUP: Record<string, MuscleGroup> = {
+  chest: 'chest', upper_chest: 'chest',
+  back: 'back', traps: 'back',
+  front_delt: 'shoulders', side_delt: 'shoulders', rear_delt: 'shoulders', shoulders: 'shoulders',
+  biceps: 'biceps', forearms: 'biceps',
+  triceps: 'triceps',
+  quads: 'legs', hamstrings: 'legs', glutes: 'legs', calves: 'legs', legs: 'legs',
+  core: 'core', hip_flexors: 'core',
+  full_body: 'full_body', general: 'general',
+};
+
+function findExerciseMap(name: string): Record<string, number> | null {
+  if (!name) return null;
+  const lower = name.toLowerCase();
+  const exact = Object.keys(EXERCISE_MUSCLE_MAP).find(k => k.toLowerCase() === lower);
+  if (exact) return EXERCISE_MUSCLE_MAP[exact];
+  for (const [key, mapping] of Object.entries(EXERCISE_MUSCLE_MAP)) {
+    const kl = key.toLowerCase();
+    if (kl.includes(lower) || lower.includes(kl)) return mapping;
+  }
+  return null;
+}
+
 function volumeByMuscleGroupRPE(
   sets: WorkoutSetForLoad[],
   tags: Record<string, MuscleGroup>,
 ): Map<MuscleGroup, number> {
   const vol = new Map<MuscleGroup, number>();
   for (const set of sets) {
-    const muscle = resolveMuscleGroup(set.exercise, tags) || 'general';
     const setsCount = Number(set.sets) || 1;
     const repsCount = Number(set.reps) || 0;
     const weight = Number(set.weight_kg) || 0;
     const rpeIntensity = getRPEIntensityFactor(set.rpe);
-    const v = setsCount * repsCount * weight * rpeIntensity;
-    vol.set(muscle, (vol.get(muscle) || 0) + v);
+    const baseVolume = setsCount * repsCount * weight * rpeIntensity;
+    if (baseVolume === 0) continue;
+
+    // Use detailed exercise → muscle contribution map so secondary muscles
+    // (e.g. triceps & front delts on a bench press) also accumulate volume.
+    const exerciseMap = findExerciseMap(set.exercise);
+    if (exerciseMap) {
+      for (const [subMuscle, share] of Object.entries(exerciseMap)) {
+        const group = SUBMUSCLE_TO_GROUP[subMuscle] || 'general';
+        vol.set(group, (vol.get(group) || 0) + baseVolume * share);
+      }
+    } else {
+      const muscle = resolveMuscleGroup(set.exercise, tags) || 'general';
+      vol.set(muscle, (vol.get(muscle) || 0) + baseVolume);
+    }
   }
   return vol;
 }
