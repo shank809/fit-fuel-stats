@@ -225,6 +225,7 @@ export type Database = {
           calorie_target: number | null
           carbs_target: number | null
           created_at: string
+          dietary_preference: string | null
           display_name: string | null
           email: string | null
           fat_target: number | null
@@ -249,6 +250,7 @@ export type Database = {
           calorie_target?: number | null
           carbs_target?: number | null
           created_at?: string
+          dietary_preference?: string | null
           display_name?: string | null
           email?: string | null
           fat_target?: number | null
@@ -273,6 +275,7 @@ export type Database = {
           calorie_target?: number | null
           carbs_target?: number | null
           created_at?: string
+          dietary_preference?: string | null
           display_name?: string | null
           email?: string | null
           fat_target?: number | null

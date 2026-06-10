@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS dietary_preference TEXT CHECK (dietary_preference IN ('omnivore','vegetarian','vegan','pescatarian')) DEFAULT 'omnivore';
