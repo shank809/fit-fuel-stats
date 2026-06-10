@@ -70,6 +70,8 @@ function Notice({ text }: { text: string }) {
 
 function ReportBody({ foods, workouts, steps, breakdown, tags }:
   { foods: any[]; workouts: any[]; steps: number; breakdown: DynamicBreakdown; tags: Record<string, MuscleGroup> }) {
+  const { data: profile } = useProfile();
+  const diet: Diet = (profile?.dietary_preference as Diet) || 'omnivore';
 
   const totals = sumMacros(foods);
   const t = breakdown.targets;
