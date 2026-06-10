@@ -206,7 +206,12 @@ function ReportBody({ foods, workouts, steps, breakdown, tags }:
         <div className="space-y-2">
           <MacroRow label="Protein" consumed={totals.protein} target={t.protein} delta={dProtein}
             advice={
-              dProtein < -10 ? `Add one more protein source tomorrow — 150g tofu, 3 eggs or 200g paneer would close this gap.`
+              dProtein < -10 ? (
+                diet === 'vegan' ? `A bit short. Tomorrow lean on tofu, tempeh, lentils or a plant protein scoop spread across two meals.`
+                : diet === 'vegetarian' ? `A bit short. Tomorrow add Greek yoghurt, eggs, paneer or tofu across two meals.`
+                : diet === 'pescatarian' ? `A bit short. Tomorrow add salmon, tuna, eggs or Greek yoghurt across two meals.`
+                : `A bit short. Tomorrow add chicken, salmon, eggs or Greek yoghurt across two meals.`
+              )
               : dProtein > 30 ? `Plenty of protein — no need to push higher.`
               : `Right on point.`
             } />
