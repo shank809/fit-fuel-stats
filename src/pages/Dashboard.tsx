@@ -11,7 +11,7 @@ import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/
 import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
 import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, ChartBar as BarChart3, CalendarRange, TrendingUp, Calendar } from 'lucide-react';
-import { todayISO, computeDynamicTargets, type WorkoutSetLike } from '@/lib/macros';
+import { todayISO, computeDynamicTargets, MUSCLE_LABEL, type WorkoutSetLike } from '@/lib/macros';
 import { addDaysISO } from '@/lib/dateRange';
 import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
 import DailyReport from '@/components/DailyReport';
