@@ -53,6 +53,7 @@ export default function Settings() {
         rest_carbs_target: form.rest_carbs_target ? Number(form.rest_carbs_target) : null,
         rest_fat_target: form.rest_fat_target ? Number(form.rest_fat_target) : null,
         nvidia_api_key: form.nvidia_api_key || null,
+        dietary_preference: form.dietary_preference || 'omnivore',
       };
       const { error } = await supabase.from('profiles').update(payload).eq('id', user!.id);
       if (error) throw error;
@@ -144,9 +145,21 @@ export default function Settings() {
               </SelectContent>
             </Select>
           </Field>
+          <Field label="Dietary preference">
+            <Select value={form.dietary_preference ?? 'omnivore'} onValueChange={v => setForm({...form, dietary_preference: v})}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="omnivore">Omnivore (anything)</SelectItem>
+                <SelectItem value="pescatarian">Pescatarian (fish + plants)</SelectItem>
+                <SelectItem value="vegetarian">Vegetarian (eggs + dairy)</SelectItem>
+                <SelectItem value="vegan">Vegan (plant-only)</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
           <Field label="Daily step goal">
             <Input inputMode="numeric" value={form.step_goal ?? 10000} onChange={e => setForm({...form, step_goal: e.target.value})} />
           </Field>
+
         </div>
       </section>
 
