@@ -15,6 +15,7 @@ import { todayISO, computeDynamicTargets, MUSCLE_LABEL, type WorkoutSetLike } fr
 import { addDaysISO } from '@/lib/dateRange';
 import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
 import DailyReport from '@/components/DailyReport';
+import FastingWindowCard from '@/components/FastingWindowCard';
 import { AICoaching } from '@/components/AICoaching';
 import { RecoveryIndicator } from '@/components/RecoveryIndicator';
 
