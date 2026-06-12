@@ -117,7 +117,7 @@ function currentMealGuess(): Meal {
   return 'snacks';
 }
 
-function MealSection({ meal, date, entries, dailyProteinTarget }: { meal: Meal; date: string; entries: any[]; dailyProteinTarget: number }) {
+function MealSection({ meal, date, entries, dailyProteinTarget, sessionTime, onSessionTime }: { meal: Meal; date: string; entries: any[]; dailyProteinTarget: number; sessionTime?: string; onSessionTime: (t: string) => void }) {
   const totals = sumMacros(entries);
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
@@ -150,11 +150,18 @@ function MealSection({ meal, date, entries, dailyProteinTarget }: { meal: Meal; 
           </div>
           <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{Math.round(mealProtein)}g</span>
         </div>
+        {sessionTime && (
+          <div className="text-[10px] text-muted-foreground">
+            New items will be logged at <button type="button" onClick={() => onSessionTime('')} className="font-medium text-foreground underline decoration-dotted underline-offset-2">{sessionTime}</button>
+            <span className="opacity-60"> — tap to change</span>
+          </div>
+        )}
       </div>
       <div className="flex gap-2">
-        <div className="flex-1"><AddFoodDialog meal={meal} date={date} /></div>
+        <div className="flex-1"><AddFoodDialog meal={meal} date={date} sessionTime={sessionTime} onSessionTime={onSessionTime} /></div>
         <MealActionsMenu meal={meal} date={date} entries={entries} />
       </div>
+
 
       {entries.length === 0 ? (
         <div className="text-center py-10 text-muted-foreground text-sm">No {meal} logged yet.</div>
