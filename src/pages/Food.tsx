@@ -627,12 +627,13 @@ function AddFoodDialog({ meal, date, sessionTime, onSessionTime }: { meal: Meal;
         carbs: picked.carbs * s,
         fat: picked.fat * s,
         notes: notes || null,
-        logged_at: new Date().toISOString(),
+        logged_at: composeLoggedAtIso(date, time),
       });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success(`Added to ${meal}`);
+      if (!sessionTime) onSessionTime(time);
       qc.invalidateQueries({ queryKey: ['food_log'] });
       qc.invalidateQueries({ queryKey: ['user_foods'] });
       setOpen(false); setPicked(null); setQ(''); setServings('1'); setNotes('');
