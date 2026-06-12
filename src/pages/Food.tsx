@@ -904,6 +904,22 @@ function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, on
             <Input readOnly tabIndex={-1} value={Math.round((+p || 0) * 4 + (+c || 0) * 4 + (+f || 0) * 9) || ''} placeholder="0" className="h-11 text-base tabular-nums bg-secondary" />
           </div>
         </div>
+        <div>
+          <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+            {sessionTime ? 'Time (set once for this session)' : 'Time'}
+          </label>
+          <Input
+            type="time"
+            value={time}
+            onChange={e => setTime(e.target.value)}
+            className="h-11 mt-1 text-base tabular-nums"
+          />
+          <p className="text-[10px] text-muted-foreground mt-1">
+            {sessionTime
+              ? 'Reused for further manual entries. Tap any item later to change.'
+              : 'Saved as the time for further manual entries you add now.'}
+          </p>
+        </div>
         <Button onClick={() => add.mutate()} disabled={add.isPending || !(+p || +c || +f)} className="w-full h-12 rounded-xl text-base font-semibold">
           {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Log entry
         </Button>
