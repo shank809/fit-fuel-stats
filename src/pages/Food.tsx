@@ -54,6 +54,13 @@ export default function Food() {
   const dailyProteinTarget = getEffectiveTargets(profile, dayWorkouts.length > 0).protein;
   const totals = sumMacros(foods as any);
 
+  // Session-scoped meal times: once a time is chosen for a meal category, reuse it
+  // for subsequent items in the same session. Reset when the selected date changes.
+  const [sessionTimes, setSessionTimes] = useState<Partial<Record<Meal, string>>>({});
+  useEffect(() => { setSessionTimes({}); }, [date]);
+  const setSessionTime = (m: Meal, t: string) =>
+    setSessionTimes(prev => ({ ...prev, [m]: t }));
+
   return (
     <div className="px-5 pb-8">
       <PageHeader title="Food" subtitle={date === todayISO() ? 'today' : new Date(date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} right={
@@ -78,9 +85,22 @@ export default function Food() {
         {MEALS.map(m => (
           <TabsContent key={m} value={m} className="mt-4 space-y-3">
             {m === 'manual' ? (
-              <ManualEntrySection date={date} dailyProteinTarget={dailyProteinTarget} entries={(foods as any[]).filter(f => f.meal === 'manual').slice().sort(loggedAtSort)} />
+              <ManualEntrySection
+                date={date}
+                dailyProteinTarget={dailyProteinTarget}
+                entries={(foods as any[]).filter(f => f.meal === 'manual').slice().sort(loggedAtSort)}
+                sessionTime={sessionTimes.manual}
+                onSessionTime={(t) => setSessionTime('manual', t)}
+              />
             ) : (
-              <MealSection meal={m} date={date} dailyProteinTarget={dailyProteinTarget} entries={(foods as any[]).filter(f => f.meal === m).slice().sort(loggedAtSort)} />
+              <MealSection
+                meal={m}
+                date={date}
+                dailyProteinTarget={dailyProteinTarget}
+                entries={(foods as any[]).filter(f => f.meal === m).slice().sort(loggedAtSort)}
+                sessionTime={sessionTimes[m]}
+                onSessionTime={(t) => setSessionTime(m, t)}
+              />
             )}
           </TabsContent>
         ))}
@@ -97,7 +117,7 @@ function currentMealGuess(): Meal {
   return 'snacks';
 }
 
-function MealSection({ meal, date, entries, dailyProteinTarget }: { meal: Meal; date: string; entries: any[]; dailyProteinTarget: number }) {
+function MealSection({ meal, date, entries, dailyProteinTarget, sessionTime, onSessionTime }: { meal: Meal; date: string; entries: any[]; dailyProteinTarget: number; sessionTime?: string; onSessionTime: (t: string) => void }) {
   const totals = sumMacros(entries);
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
@@ -130,11 +150,18 @@ function MealSection({ meal, date, entries, dailyProteinTarget }: { meal: Meal; 
           </div>
           <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{Math.round(mealProtein)}g</span>
         </div>
+        {sessionTime && (
+          <div className="text-[10px] text-muted-foreground">
+            New items will be logged at <button type="button" onClick={() => onSessionTime('')} className="font-medium text-foreground underline decoration-dotted underline-offset-2">{sessionTime}</button>
+            <span className="opacity-60"> — tap to change</span>
+          </div>
+        )}
       </div>
       <div className="flex gap-2">
-        <div className="flex-1"><AddFoodDialog meal={meal} date={date} /></div>
+        <div className="flex-1"><AddFoodDialog meal={meal} date={date} sessionTime={sessionTime} onSessionTime={onSessionTime} /></div>
         <MealActionsMenu meal={meal} date={date} entries={entries} />
       </div>
+
 
       {entries.length === 0 ? (
         <div className="text-center py-10 text-muted-foreground text-sm">No {meal} logged yet.</div>
@@ -430,15 +457,28 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
   );
 }
 
-function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
+function nowHHmm() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function AddFoodDialog({ meal, date, sessionTime, onSessionTime }: { meal: Meal; date: string; sessionTime?: string; onSessionTime: (t: string) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [picked, setPicked] = useState<FoodItem | null>(null);
   const [servings, setServings] = useState('1');
   const [notes, setNotes] = useState('');
+  const [time, setTime] = useState<string>(sessionTime ?? nowHHmm());
   const { user } = useAuth();
   const qc = useQueryClient();
+
+  // When a food gets picked, pre-fill the time field with the session time
+  // (if one is already set for this meal) or the current wall-clock time.
+  useEffect(() => {
+    if (picked) setTime(sessionTime ?? nowHHmm());
+  }, [picked, sessionTime]);
+
 
   useEffect(() => { const t = setTimeout(() => setDebouncedQ(q), 300); return () => clearTimeout(t); }, [q]);
 
@@ -587,12 +627,13 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
         carbs: picked.carbs * s,
         fat: picked.fat * s,
         notes: notes || null,
-        logged_at: new Date().toISOString(),
+        logged_at: composeLoggedAtIso(date, time),
       });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success(`Added to ${meal}`);
+      if (!sessionTime) onSessionTime(time);
       qc.invalidateQueries({ queryKey: ['food_log'] });
       qc.invalidateQueries({ queryKey: ['user_foods'] });
       setOpen(false); setPicked(null); setQ(''); setServings('1'); setNotes('');
@@ -687,6 +728,22 @@ function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
             <div className="bg-secondary rounded-xl p-3 text-sm tabular-nums text-center">
               <b className="text-lg">{Math.round(picked.calories * (Number(servings) || 0))}</b> kcal · P{Math.round(picked.protein * (Number(servings) || 0))} C{Math.round(picked.carbs * (Number(servings) || 0))} F{Math.round(picked.fat * (Number(servings) || 0))}
             </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">
+                {sessionTime ? `Time for this ${meal} (set once for the session)` : `Time for this ${meal}`}
+              </label>
+              <Input
+                type="time"
+                value={time}
+                onChange={e => setTime(e.target.value)}
+                className="h-11 mt-1.5 text-base tabular-nums"
+              />
+              <p className="text-[10px] text-muted-foreground mt-1">
+                {sessionTime
+                  ? 'Reused for further items in this meal. Tap any item later to change.'
+                  : 'Saved as this meal’s time — reused for additional items you add now.'}
+              </p>
+            </div>
             <Input placeholder="Notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} />
             <Button onClick={() => add.mutate()} disabled={add.isPending} className="w-full h-12">
               {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Add
@@ -759,7 +816,7 @@ function CustomRow({ q, onPick }: { q: string; onPick: (f: FoodItem) => void }) 
   );
 }
 
-function ManualEntrySection({ date, entries, dailyProteinTarget }: { date: string; entries: any[]; dailyProteinTarget: number }) {
+function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, onSessionTime }: { date: string; entries: any[]; dailyProteinTarget: number; sessionTime?: string; onSessionTime: (t: string) => void }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [timeEdit, setTimeEdit] = useState<any | null>(null);
@@ -768,6 +825,8 @@ function ManualEntrySection({ date, entries, dailyProteinTarget }: { date: strin
   const [p, setP] = useState('');
   const [c, setC] = useState('');
   const [f, setF] = useState('');
+  const [time, setTime] = useState<string>(sessionTime ?? nowHHmm());
+  useEffect(() => { setTime(sessionTime ?? nowHHmm()); }, [sessionTime]);
   const totals = sumMacros(entries);
   const proteinBarPct = Math.min(100, (totals.protein / Math.max(dailyProteinTarget, 1)) * 100);
 
@@ -785,17 +844,19 @@ function ManualEntrySection({ date, entries, dailyProteinTarget }: { date: strin
         protein: +p || 0,
         carbs: +c || 0,
         fat: +f || 0,
-        logged_at: new Date().toISOString(),
+        logged_at: composeLoggedAtIso(date, time),
       });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success('Logged');
+      if (!sessionTime) onSessionTime(time);
       qc.invalidateQueries({ queryKey: ['food_log'] });
       setName(''); setCals(''); setP(''); setC(''); setF('');
     },
     onError: (e: any) => toast.error(e.message),
   });
+
 
   const del = useMutation({
     mutationFn: async (id: string) => {
@@ -842,6 +903,22 @@ function ManualEntrySection({ date, entries, dailyProteinTarget }: { date: strin
             <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Calories (auto)</label>
             <Input readOnly tabIndex={-1} value={Math.round((+p || 0) * 4 + (+c || 0) * 4 + (+f || 0) * 9) || ''} placeholder="0" className="h-11 text-base tabular-nums bg-secondary" />
           </div>
+        </div>
+        <div>
+          <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+            {sessionTime ? 'Time (set once for this session)' : 'Time'}
+          </label>
+          <Input
+            type="time"
+            value={time}
+            onChange={e => setTime(e.target.value)}
+            className="h-11 mt-1 text-base tabular-nums"
+          />
+          <p className="text-[10px] text-muted-foreground mt-1">
+            {sessionTime
+              ? 'Reused for further manual entries. Tap any item later to change.'
+              : 'Saved as the time for further manual entries you add now.'}
+          </p>
         </div>
         <Button onClick={() => add.mutate()} disabled={add.isPending || !(+p || +c || +f)} className="w-full h-12 rounded-xl text-base font-semibold">
           {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Log entry
