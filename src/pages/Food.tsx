@@ -457,15 +457,28 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
   );
 }
 
-function AddFoodDialog({ meal, date }: { meal: Meal; date: string }) {
+function nowHHmm() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function AddFoodDialog({ meal, date, sessionTime, onSessionTime }: { meal: Meal; date: string; sessionTime?: string; onSessionTime: (t: string) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [picked, setPicked] = useState<FoodItem | null>(null);
   const [servings, setServings] = useState('1');
   const [notes, setNotes] = useState('');
+  const [time, setTime] = useState<string>(sessionTime ?? nowHHmm());
   const { user } = useAuth();
   const qc = useQueryClient();
+
+  // When a food gets picked, pre-fill the time field with the session time
+  // (if one is already set for this meal) or the current wall-clock time.
+  useEffect(() => {
+    if (picked) setTime(sessionTime ?? nowHHmm());
+  }, [picked, sessionTime]);
+
 
   useEffect(() => { const t = setTimeout(() => setDebouncedQ(q), 300); return () => clearTimeout(t); }, [q]);
 
