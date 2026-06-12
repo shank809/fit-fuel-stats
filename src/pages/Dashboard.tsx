@@ -15,6 +15,7 @@ import { todayISO, computeDynamicTargets, MUSCLE_LABEL, type WorkoutSetLike } fr
 import { addDaysISO } from '@/lib/dateRange';
 import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
 import DailyReport from '@/components/DailyReport';
+import FastingWindowCard from '@/components/FastingWindowCard';
 import { AICoaching } from '@/components/AICoaching';
 import { RecoveryIndicator } from '@/components/RecoveryIndicator';
 
@@ -112,7 +113,12 @@ export default function Dashboard() {
       <DayStrip date={date} onChange={setDate} />
       <DateBanner date={date} onGoToToday={resetToToday} />
 
-      {fastingLabel && (
+      {date === today && (
+        <div className="mb-4">
+          <FastingWindowCard prevDayFoods={prevDayFoods as any[]} todayFoods={foods as any[]} />
+        </div>
+      )}
+      {date !== today && fastingLabel && (
         <p className="text-xs text-muted-foreground mb-4 text-center tabular-nums">
           Fasting window: {fastingLabel}
         </p>
