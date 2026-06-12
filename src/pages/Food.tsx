@@ -816,7 +816,7 @@ function CustomRow({ q, onPick }: { q: string; onPick: (f: FoodItem) => void }) 
   );
 }
 
-function ManualEntrySection({ date, entries, dailyProteinTarget }: { date: string; entries: any[]; dailyProteinTarget: number }) {
+function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, onSessionTime }: { date: string; entries: any[]; dailyProteinTarget: number; sessionTime?: string; onSessionTime: (t: string) => void }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [timeEdit, setTimeEdit] = useState<any | null>(null);
@@ -825,6 +825,8 @@ function ManualEntrySection({ date, entries, dailyProteinTarget }: { date: strin
   const [p, setP] = useState('');
   const [c, setC] = useState('');
   const [f, setF] = useState('');
+  const [time, setTime] = useState<string>(sessionTime ?? nowHHmm());
+  useEffect(() => { setTime(sessionTime ?? nowHHmm()); }, [sessionTime]);
   const totals = sumMacros(entries);
   const proteinBarPct = Math.min(100, (totals.protein / Math.max(dailyProteinTarget, 1)) * 100);
 
@@ -842,17 +844,19 @@ function ManualEntrySection({ date, entries, dailyProteinTarget }: { date: strin
         protein: +p || 0,
         carbs: +c || 0,
         fat: +f || 0,
-        logged_at: new Date().toISOString(),
+        logged_at: composeLoggedAtIso(date, time),
       });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success('Logged');
+      if (!sessionTime) onSessionTime(time);
       qc.invalidateQueries({ queryKey: ['food_log'] });
       setName(''); setCals(''); setP(''); setC(''); setF('');
     },
     onError: (e: any) => toast.error(e.message),
   });
+
 
   const del = useMutation({
     mutationFn: async (id: string) => {
