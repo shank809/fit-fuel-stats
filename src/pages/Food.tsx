@@ -54,6 +54,13 @@ export default function Food() {
   const dailyProteinTarget = getEffectiveTargets(profile, dayWorkouts.length > 0).protein;
   const totals = sumMacros(foods as any);
 
+  // Session-scoped meal times: once a time is chosen for a meal category, reuse it
+  // for subsequent items in the same session. Reset when the selected date changes.
+  const [sessionTimes, setSessionTimes] = useState<Partial<Record<Meal, string>>>({});
+  useEffect(() => { setSessionTimes({}); }, [date]);
+  const setSessionTime = (m: Meal, t: string) =>
+    setSessionTimes(prev => ({ ...prev, [m]: t }));
+
   return (
     <div className="px-5 pb-8">
       <PageHeader title="Food" subtitle={date === todayISO() ? 'today' : new Date(date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} right={
@@ -78,9 +85,22 @@ export default function Food() {
         {MEALS.map(m => (
           <TabsContent key={m} value={m} className="mt-4 space-y-3">
             {m === 'manual' ? (
-              <ManualEntrySection date={date} dailyProteinTarget={dailyProteinTarget} entries={(foods as any[]).filter(f => f.meal === 'manual').slice().sort(loggedAtSort)} />
+              <ManualEntrySection
+                date={date}
+                dailyProteinTarget={dailyProteinTarget}
+                entries={(foods as any[]).filter(f => f.meal === 'manual').slice().sort(loggedAtSort)}
+                sessionTime={sessionTimes.manual}
+                onSessionTime={(t) => setSessionTime('manual', t)}
+              />
             ) : (
-              <MealSection meal={m} date={date} dailyProteinTarget={dailyProteinTarget} entries={(foods as any[]).filter(f => f.meal === m).slice().sort(loggedAtSort)} />
+              <MealSection
+                meal={m}
+                date={date}
+                dailyProteinTarget={dailyProteinTarget}
+                entries={(foods as any[]).filter(f => f.meal === m).slice().sort(loggedAtSort)}
+                sessionTime={sessionTimes[m]}
+                onSessionTime={(t) => setSessionTime(m, t)}
+              />
             )}
           </TabsContent>
         ))}
