@@ -120,6 +120,8 @@ export interface MuscleLoad {
   ratio: number;
   status: 'recovered' | 'moderate' | 'high' | 'undertrained';
   ratioPercent: number;
+  daysSinceLastTrained?: number | null;
+  insufficientData?: boolean;
 }
 
 export interface DayVolume {
@@ -160,9 +162,11 @@ export function calculateTrainingLoad(
   last7Days: DayVolume[],
   last28Days: DayVolume[],
   tags: Record<string, MuscleGroup>,
+  today?: string,
 ): MuscleLoad[] {
   const acuteByMuscle = new Map<MuscleGroup, number>();
   const chronicByMuscle = new Map<MuscleGroup, number>();
+  const lastTrainedByMuscle = new Map<MuscleGroup, string>();
 
   // Calculate acute load (7-day total volume with RPE weighting)
   for (const day of last7Days) {
@@ -173,10 +177,15 @@ export function calculateTrainingLoad(
   }
 
   // Calculate chronic load (28-day average weekly volume with RPE weighting)
+  // Also track most recent training date per muscle
   for (const day of last28Days) {
     const vol = volumeByMuscleGroupRPE(day.sets, tags);
     for (const [muscle, v] of vol) {
       chronicByMuscle.set(muscle, (chronicByMuscle.get(muscle) || 0) + v);
+      const prev = lastTrainedByMuscle.get(muscle);
+      if (!prev || day.date > prev) {
+        lastTrainedByMuscle.set(muscle, day.date);
+      }
     }
   }
 
@@ -191,18 +200,30 @@ export function calculateTrainingLoad(
   for (const m of acuteByMuscle.keys()) allMuscles.add(m);
   for (const m of chronicByMuscle.keys()) allMuscles.add(m);
 
+  const todayStr = today || new Date().toISOString().slice(0, 10);
+  const todayMs = Date.parse(todayStr + 'T00:00:00Z');
+
   const results: MuscleLoad[] = [];
   for (const muscle of allMuscles) {
     const acute = acuteByMuscle.get(muscle) || 0;
     const chronic = chronicWeeklyAvg.get(muscle) || 0;
     const ratio = chronic > 0 ? acute / chronic : acute > 0 ? 2 : 1;
 
+    const lastDate = lastTrainedByMuscle.get(muscle);
+    let daysSinceLastTrained: number | null = null;
+    if (lastDate) {
+      const diffMs = todayMs - Date.parse(lastDate + 'T00:00:00Z');
+      daysSinceLastTrained = Math.max(0, Math.floor(diffMs / 86400000));
+    }
+
+    const insufficientData = chronic === 0 && acute === 0;
+
     let status: 'recovered' | 'moderate' | 'high' | 'undertrained';
     if (ratio > 1.5) {
       status = 'high';
     } else if (ratio > 1.3) {
       status = 'moderate';
-    } else if (ratio < 0.8) {
+    } else if (ratio < 0.8 || (daysSinceLastTrained !== null && daysSinceLastTrained >= 5)) {
       status = 'undertrained';
     } else {
       status = 'recovered';
@@ -215,6 +236,8 @@ export function calculateTrainingLoad(
       ratio: Math.round(ratio * 100) / 100,
       ratioPercent: Math.round(ratio * 100),
       status,
+      daysSinceLastTrained,
+      insufficientData,
     });
   }
 
