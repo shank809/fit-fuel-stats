@@ -120,6 +120,8 @@ export interface MuscleLoad {
   ratio: number;
   status: 'recovered' | 'moderate' | 'high' | 'undertrained';
   ratioPercent: number;
+  daysSinceLastTrained?: number | null;
+  insufficientData?: boolean;
 }
 
 export interface DayVolume {
