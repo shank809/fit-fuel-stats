@@ -10,7 +10,8 @@ import { useProfile, getEffectiveTargets } from '@/hooks/useProfile';
 import { useFoodLog, useStepsToday, useWorkoutsToday, sumMacros } from '@/hooks/useDailyData';
 import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
-import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, ChartBar as BarChart3, CalendarRange, TrendingUp, Calendar } from 'lucide-react';
+import { Dumbbell, Footprints, Plus, Sparkles, Activity, Info, ChevronLeft, ChevronRight, ChartBar as BarChart3, CalendarRange, TrendingUp, Calendar, ChevronDown } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { todayISO, computeDynamicTargets, MUSCLE_LABEL, type WorkoutSetLike } from '@/lib/macros';
 import { addDaysISO } from '@/lib/dateRange';
 import { computeOvernightFastingWindow } from '@/lib/mealDistribution';
@@ -323,47 +324,52 @@ export default function Dashboard() {
       </div>
 
       {foods.length > 0 && (
-        <section className="mt-6">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-            {date === today ? 'Eaten today' : 'Eaten this day'}
-          </h2>
-          <div className="space-y-4">
-            {(['breakfast','lunch','dinner','snacks','manual'] as const).map(meal => {
-              const items = (foods as any[]).filter(f => f.meal === meal);
-              if (items.length === 0) return null;
-              const mt = sumMacros(items as any);
-              return (
-                <div key={meal}>
-                  <div className="flex items-baseline justify-between mb-1.5 px-1">
-                    <h3 className="text-xs font-semibold capitalize tracking-wide">{meal}</h3>
-                    <div className="text-[10px] text-muted-foreground tabular-nums">
-                      {Math.round(mt.calories)} kcal · P{Math.round(mt.protein)} C{Math.round(mt.carbs)} F{Math.round(mt.fat)}
+        <Collapsible className="mt-6 group">
+          <CollapsibleTrigger className="w-full flex items-center justify-between px-1 py-2">
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+              {date === today ? "Today's Food Log" : "Food Log"} ({foods.length} {foods.length === 1 ? 'item' : 'items'})
+            </h2>
+            <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="space-y-4 mt-2">
+              {(['breakfast','lunch','dinner','snacks','manual'] as const).map(meal => {
+                const items = (foods as any[]).filter(f => f.meal === meal);
+                if (items.length === 0) return null;
+                const mt = sumMacros(items as any);
+                return (
+                  <div key={meal}>
+                    <div className="flex items-baseline justify-between mb-1.5 px-1">
+                      <h3 className="text-xs font-semibold capitalize tracking-wide">{meal}</h3>
+                      <div className="text-[10px] text-muted-foreground tabular-nums">
+                        {Math.round(mt.calories)} kcal · P{Math.round(mt.protein)} C{Math.round(mt.carbs)} F{Math.round(mt.fat)}
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      {items.map((f: any) => (
+                        <Link
+                          key={f.id}
+                          to="/food"
+                          className="block bg-card border border-border rounded-xl p-3 active:scale-[0.99] transition"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="font-medium truncate text-sm">{f.name}</div>
+                              <div className="text-[11px] text-muted-foreground tabular-nums">
+                                {Number(f.servings)} × · P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}
+                              </div>
+                            </div>
+                            <div className="text-sm tabular-nums font-semibold shrink-0">{Math.round(f.calories)}<span className="text-[10px] text-muted-foreground font-normal ml-1">kcal</span></div>
+                          </div>
+                        </Link>
+                      ))}
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    {items.map((f: any) => (
-                      <Link
-                        key={f.id}
-                        to="/food"
-                        className="block bg-card border border-border rounded-xl p-3 active:scale-[0.99] transition"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <div className="font-medium truncate text-sm">{f.name}</div>
-                            <div className="text-[11px] text-muted-foreground tabular-nums">
-                              {Number(f.servings)} × · P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}
-                            </div>
-                          </div>
-                          <div className="text-sm tabular-nums font-semibold shrink-0">{Math.round(f.calories)}<span className="text-[10px] text-muted-foreground font-normal ml-1">kcal</span></div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                );
+              })}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       )}
 
       <DailyReport
