@@ -424,7 +424,8 @@ function MealActionsMenu({ meal, date, entries, sessionTime, onSessionTime }: { 
 
   const applyPreset = useMutation({
     mutationFn: async (preset: any) => {
-      const ts = new Date().toISOString();
+      const effectiveTime = sessionTime ?? nowHHmm();
+      const ts = composeLoggedAtIso(date, effectiveTime);
       const rows = (preset.items as any[]).map(it => ({
         user_id: user!.id, log_date: date, meal,
         food_id: it.food_id ?? null, name: it.name,
@@ -434,8 +435,13 @@ function MealActionsMenu({ meal, date, entries, sessionTime, onSessionTime }: { 
       }));
       const { error } = await supabase.from('food_log').insert(rows);
       if (error) throw error;
+      return effectiveTime;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['food_log'] }); toast.success('Applied — tap items to tweak'); },
+    onSuccess: (effectiveTime) => {
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      if (!sessionTime) onSessionTime(effectiveTime);
+      toast.success('Applied — tap the section time to adjust');
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
