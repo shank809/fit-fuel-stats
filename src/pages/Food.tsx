@@ -960,9 +960,14 @@ function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, on
     },
   });
 
+  const pillTime = sessionTime
+    ? formatFoodLogTime(composeLoggedAtIso(date, sessionTime))
+    : (entries.length > 0 ? formatFoodLogTime(entries[0].logged_at) : '');
+  const [sectionTimeOpen, setSectionTimeOpen] = useState(false);
+
   return (
     <>
-      <div className="mb-2 space-y-1">
+      <div className="mb-2 space-y-1.5">
         <div className="flex items-center gap-2">
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold shrink-0">Protein</span>
           <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
@@ -973,6 +978,18 @@ function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, on
           </div>
           <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{Math.round(totals.protein)}g</span>
         </div>
+        {(sessionTime || entries.length > 0) && pillTime && (
+          <button
+            type="button"
+            onClick={() => setSectionTimeOpen(true)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-secondary hover:bg-secondary/70 text-foreground"
+          >
+            <span>Manual</span>
+            <span className="opacity-50">·</span>
+            <span className="tabular-nums">{pillTime}</span>
+            <Pencil className="h-3 w-3 opacity-60" />
+          </button>
+        )}
       </div>
       <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
         <div className="text-sm font-semibold">Quick macro entry</div>
