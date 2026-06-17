@@ -455,7 +455,8 @@ function MealActionsMenu({ meal, date, entries, sessionTime, onSessionTime }: { 
       const { data, error } = await supabase.from('food_log').select('*').eq('user_id', user!.id).eq('log_date', fromDate).eq('meal', meal);
       if (error) throw error;
       if (!data || data.length === 0) throw new Error('Nothing to copy from that day');
-      const ts = new Date().toISOString();
+      const effectiveTime = sessionTime ?? nowHHmm();
+      const ts = composeLoggedAtIso(date, effectiveTime);
       const rows = data.map(e => ({
         user_id: user!.id, log_date: date, meal,
         food_id: e.food_id, name: e.name, servings: e.servings,
@@ -464,8 +465,14 @@ function MealActionsMenu({ meal, date, entries, sessionTime, onSessionTime }: { 
       }));
       const { error: e2 } = await supabase.from('food_log').insert(rows);
       if (e2) throw e2;
+      return effectiveTime;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['food_log'] }); setCopyDialog(false); toast.success('Copied — tap items to tweak'); },
+    onSuccess: (effectiveTime) => {
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      if (!sessionTime) onSessionTime(effectiveTime);
+      setCopyDialog(false);
+      toast.success('Copied — tap the section time to adjust');
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
