@@ -816,22 +816,25 @@ function AddFoodDialog({ meal, date, sessionTime, onSessionTime }: { meal: Meal;
             <div className="bg-secondary rounded-xl p-3 text-sm tabular-nums text-center">
               <b className="text-lg">{Math.round(picked.calories * (Number(servings) || 0))}</b> kcal · P{Math.round(picked.protein * (Number(servings) || 0))} C{Math.round(picked.carbs * (Number(servings) || 0))} F{Math.round(picked.fat * (Number(servings) || 0))}
             </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">
-                {sessionTime ? `Time for this ${meal} (set once for the session)` : `Time for this ${meal}`}
-              </label>
-              <Input
-                type="time"
-                value={time}
-                onChange={e => setTime(e.target.value)}
-                className="h-11 mt-1.5 text-base tabular-nums"
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">
-                {sessionTime
-                  ? 'Reused for further items in this meal. Tap any item later to change.'
-                  : 'Saved as this meal’s time — reused for additional items you add now.'}
-              </p>
-            </div>
+            {sessionTime ? (
+              <div className="text-[11px] text-muted-foreground bg-secondary/50 rounded-lg px-3 py-2">
+                Will be logged at <span className="font-medium text-foreground tabular-nums">{formatFoodLogTime(composeLoggedAtIso(date, sessionTime))}</span>
+                <span className="opacity-70"> — change the time from the {meal} pill above.</span>
+              </div>
+            ) : (
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Time for this {meal}</label>
+                <Input
+                  type="time"
+                  value={time}
+                  onChange={e => setTime(e.target.value)}
+                  className="h-11 mt-1.5 text-base tabular-nums"
+                />
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Saved as this meal’s time — reused for additional items you add now.
+                </p>
+              </div>
+            )}
             <Input placeholder="Notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} />
             <Button onClick={() => add.mutate()} disabled={add.isPending} className="w-full h-12">
               {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Add
