@@ -383,7 +383,7 @@ function EditEntryDialog({ entry, onClose }: { entry: any | null; onClose: () =>
   );
 }
 
-function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; entries: any[] }) {
+function MealActionsMenu({ meal, date, entries, sessionTime, onSessionTime }: { meal: Meal; date: string; entries: any[]; sessionTime?: string; onSessionTime: (t: string) => void }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [presetDialog, setPresetDialog] = useState(false);
