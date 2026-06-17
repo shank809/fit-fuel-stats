@@ -122,6 +122,7 @@ function MealSection({ meal, date, entries, dailyProteinTarget, sessionTime, onS
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
   const [timeEdit, setTimeEdit] = useState<any | null>(null);
+  const [sectionTimeOpen, setSectionTimeOpen] = useState(false);
 
   const del = useMutation({
     mutationFn: async (id: string) => {
@@ -137,9 +138,13 @@ function MealSection({ meal, date, entries, dailyProteinTarget, sessionTime, onS
   const mealProtein = totals.protein;
   const proteinBarPct = Math.min(100, (mealProtein / Math.max(dailyProteinTarget, 1)) * 100);
 
+  const pillTime = sessionTime
+    ? formatFoodLogTime(composeLoggedAtIso(date, sessionTime))
+    : (entries.length > 0 ? formatFoodLogTime(entries[0].logged_at) : '');
+
   return (
     <>
-      <div className="mb-2 space-y-1">
+      <div className="mb-2 space-y-1.5">
         <div className="flex items-center gap-2">
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold shrink-0">Protein</span>
           <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
@@ -150,16 +155,22 @@ function MealSection({ meal, date, entries, dailyProteinTarget, sessionTime, onS
           </div>
           <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{Math.round(mealProtein)}g</span>
         </div>
-        {sessionTime && (
-          <div className="text-[10px] text-muted-foreground">
-            New items will be logged at <button type="button" onClick={() => onSessionTime('')} className="font-medium text-foreground underline decoration-dotted underline-offset-2">{sessionTime}</button>
-            <span className="opacity-60"> — tap to change</span>
-          </div>
+        {(sessionTime || entries.length > 0) && pillTime && (
+          <button
+            type="button"
+            onClick={() => setSectionTimeOpen(true)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-secondary hover:bg-secondary/70 text-foreground capitalize"
+          >
+            <span>{meal}</span>
+            <span className="opacity-50">·</span>
+            <span className="tabular-nums normal-case">{pillTime}</span>
+            <Pencil className="h-3 w-3 opacity-60" />
+          </button>
         )}
       </div>
       <div className="flex gap-2">
         <div className="flex-1"><AddFoodDialog meal={meal} date={date} sessionTime={sessionTime} onSessionTime={onSessionTime} /></div>
-        <MealActionsMenu meal={meal} date={date} entries={entries} />
+        <MealActionsMenu meal={meal} date={date} entries={entries} sessionTime={sessionTime} onSessionTime={onSessionTime} />
       </div>
 
 
@@ -203,7 +214,71 @@ function MealSection({ meal, date, entries, dailyProteinTarget, sessionTime, onS
 
       <EditEntryDialog entry={editing} onClose={() => setEditing(null)} />
       <LoggedAtTimeDialog entry={timeEdit} onClose={() => setTimeEdit(null)} />
+      <SectionTimeDialog
+        open={sectionTimeOpen}
+        onClose={() => setSectionTimeOpen(false)}
+        meal={meal}
+        date={date}
+        entries={entries}
+        initialTime={sessionTime ?? (entries[0]?.logged_at ? localTimeInputValueFromLoggedAt(entries[0].logged_at) : nowHHmm())}
+        onSaved={(t) => onSessionTime(t)}
+      />
     </>
+  );
+}
+
+function SectionTimeDialog({ open, onClose, meal, date, entries, initialTime, onSaved }: {
+  open: boolean; onClose: () => void; meal: Meal; date: string; entries: any[]; initialTime: string; onSaved: (t: string) => void;
+}) {
+  const qc = useQueryClient();
+  const [time, setTime] = useState(initialTime);
+  useEffect(() => { if (open) setTime(initialTime); }, [open, initialTime]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const logged_at = composeLoggedAtIso(date, time);
+      if (entries.length > 0) {
+        const ids = entries.map(e => e.id);
+        const { error } = await supabase.from('food_log').update({ logged_at }).in('id', ids);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      onSaved(time);
+      toast.success(entries.length > 0 ? `Updated ${entries.length} item${entries.length === 1 ? '' : 's'}` : 'Time set');
+      onClose();
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle className="capitalize">{meal} time</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Sets the time for the whole <span className="capitalize font-medium text-foreground">{meal}</span> section
+            {entries.length > 0 && <> — all {entries.length} item{entries.length === 1 ? '' : 's'} will be updated</>}.
+            New items added in this session will use this time too.
+          </p>
+          <div>
+            <label htmlFor="section-time" className="text-xs font-medium text-muted-foreground">Time</label>
+            <Input
+              id="section-time"
+              type="time"
+              value={time}
+              onChange={e => setTime(e.target.value)}
+              className="h-12 mt-1.5 text-base tabular-nums"
+            />
+          </div>
+          <Button className="w-full h-11 rounded-xl" onClick={() => save.mutate()} disabled={save.isPending}>
+            {save.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            Save
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -308,7 +383,7 @@ function EditEntryDialog({ entry, onClose }: { entry: any | null; onClose: () =>
   );
 }
 
-function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; entries: any[] }) {
+function MealActionsMenu({ meal, date, entries, sessionTime, onSessionTime }: { meal: Meal; date: string; entries: any[]; sessionTime?: string; onSessionTime: (t: string) => void }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [presetDialog, setPresetDialog] = useState(false);
@@ -349,7 +424,8 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
 
   const applyPreset = useMutation({
     mutationFn: async (preset: any) => {
-      const ts = new Date().toISOString();
+      const effectiveTime = sessionTime ?? nowHHmm();
+      const ts = composeLoggedAtIso(date, effectiveTime);
       const rows = (preset.items as any[]).map(it => ({
         user_id: user!.id, log_date: date, meal,
         food_id: it.food_id ?? null, name: it.name,
@@ -359,8 +435,13 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
       }));
       const { error } = await supabase.from('food_log').insert(rows);
       if (error) throw error;
+      return effectiveTime;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['food_log'] }); toast.success('Applied — tap items to tweak'); },
+    onSuccess: (effectiveTime) => {
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      if (!sessionTime) onSessionTime(effectiveTime);
+      toast.success('Applied — tap the section time to adjust');
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -374,7 +455,8 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
       const { data, error } = await supabase.from('food_log').select('*').eq('user_id', user!.id).eq('log_date', fromDate).eq('meal', meal);
       if (error) throw error;
       if (!data || data.length === 0) throw new Error('Nothing to copy from that day');
-      const ts = new Date().toISOString();
+      const effectiveTime = sessionTime ?? nowHHmm();
+      const ts = composeLoggedAtIso(date, effectiveTime);
       const rows = data.map(e => ({
         user_id: user!.id, log_date: date, meal,
         food_id: e.food_id, name: e.name, servings: e.servings,
@@ -383,8 +465,14 @@ function MealActionsMenu({ meal, date, entries }: { meal: Meal; date: string; en
       }));
       const { error: e2 } = await supabase.from('food_log').insert(rows);
       if (e2) throw e2;
+      return effectiveTime;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['food_log'] }); setCopyDialog(false); toast.success('Copied — tap items to tweak'); },
+    onSuccess: (effectiveTime) => {
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      if (!sessionTime) onSessionTime(effectiveTime);
+      setCopyDialog(false);
+      toast.success('Copied — tap the section time to adjust');
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -728,22 +816,25 @@ function AddFoodDialog({ meal, date, sessionTime, onSessionTime }: { meal: Meal;
             <div className="bg-secondary rounded-xl p-3 text-sm tabular-nums text-center">
               <b className="text-lg">{Math.round(picked.calories * (Number(servings) || 0))}</b> kcal · P{Math.round(picked.protein * (Number(servings) || 0))} C{Math.round(picked.carbs * (Number(servings) || 0))} F{Math.round(picked.fat * (Number(servings) || 0))}
             </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">
-                {sessionTime ? `Time for this ${meal} (set once for the session)` : `Time for this ${meal}`}
-              </label>
-              <Input
-                type="time"
-                value={time}
-                onChange={e => setTime(e.target.value)}
-                className="h-11 mt-1.5 text-base tabular-nums"
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">
-                {sessionTime
-                  ? 'Reused for further items in this meal. Tap any item later to change.'
-                  : 'Saved as this meal’s time — reused for additional items you add now.'}
-              </p>
-            </div>
+            {sessionTime ? (
+              <div className="text-[11px] text-muted-foreground bg-secondary/50 rounded-lg px-3 py-2">
+                Will be logged at <span className="font-medium text-foreground tabular-nums">{formatFoodLogTime(composeLoggedAtIso(date, sessionTime))}</span>
+                <span className="opacity-70"> — change the time from the {meal} pill above.</span>
+              </div>
+            ) : (
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Time for this {meal}</label>
+                <Input
+                  type="time"
+                  value={time}
+                  onChange={e => setTime(e.target.value)}
+                  className="h-11 mt-1.5 text-base tabular-nums"
+                />
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Saved as this meal’s time — reused for additional items you add now.
+                </p>
+              </div>
+            )}
             <Input placeholder="Notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} />
             <Button onClick={() => add.mutate()} disabled={add.isPending} className="w-full h-12">
               {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Add
@@ -869,9 +960,14 @@ function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, on
     },
   });
 
+  const pillTime = sessionTime
+    ? formatFoodLogTime(composeLoggedAtIso(date, sessionTime))
+    : (entries.length > 0 ? formatFoodLogTime(entries[0].logged_at) : '');
+  const [sectionTimeOpen, setSectionTimeOpen] = useState(false);
+
   return (
     <>
-      <div className="mb-2 space-y-1">
+      <div className="mb-2 space-y-1.5">
         <div className="flex items-center gap-2">
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold shrink-0">Protein</span>
           <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
@@ -882,6 +978,18 @@ function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, on
           </div>
           <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{Math.round(totals.protein)}g</span>
         </div>
+        {(sessionTime || entries.length > 0) && pillTime && (
+          <button
+            type="button"
+            onClick={() => setSectionTimeOpen(true)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-secondary hover:bg-secondary/70 text-foreground"
+          >
+            <span>Manual</span>
+            <span className="opacity-50">·</span>
+            <span className="tabular-nums">{pillTime}</span>
+            <Pencil className="h-3 w-3 opacity-60" />
+          </button>
+        )}
       </div>
       <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
         <div className="text-sm font-semibold">Quick macro entry</div>
@@ -904,22 +1012,25 @@ function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, on
             <Input readOnly tabIndex={-1} value={Math.round((+p || 0) * 4 + (+c || 0) * 4 + (+f || 0) * 9) || ''} placeholder="0" className="h-11 text-base tabular-nums bg-secondary" />
           </div>
         </div>
-        <div>
-          <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-            {sessionTime ? 'Time (set once for this session)' : 'Time'}
-          </label>
-          <Input
-            type="time"
-            value={time}
-            onChange={e => setTime(e.target.value)}
-            className="h-11 mt-1 text-base tabular-nums"
-          />
-          <p className="text-[10px] text-muted-foreground mt-1">
-            {sessionTime
-              ? 'Reused for further manual entries. Tap any item later to change.'
-              : 'Saved as the time for further manual entries you add now.'}
-          </p>
-        </div>
+        {sessionTime ? (
+          <div className="text-[11px] text-muted-foreground bg-secondary/50 rounded-lg px-3 py-2">
+            Will be logged at <span className="font-medium text-foreground tabular-nums">{formatFoodLogTime(composeLoggedAtIso(date, sessionTime))}</span>
+            <span className="opacity-70"> — change from the Manual pill above.</span>
+          </div>
+        ) : (
+          <div>
+            <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Time</label>
+            <Input
+              type="time"
+              value={time}
+              onChange={e => setTime(e.target.value)}
+              className="h-11 mt-1 text-base tabular-nums"
+            />
+            <p className="text-[10px] text-muted-foreground mt-1">
+              Saved as the time for further manual entries you add now.
+            </p>
+          </div>
+        )}
         <Button onClick={() => add.mutate()} disabled={add.isPending || !(+p || +c || +f)} className="w-full h-12 rounded-xl text-base font-semibold">
           {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Log entry
         </Button>
@@ -962,6 +1073,15 @@ function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, on
         </div>
       )}
       <LoggedAtTimeDialog entry={timeEdit} onClose={() => setTimeEdit(null)} />
+      <SectionTimeDialog
+        open={sectionTimeOpen}
+        onClose={() => setSectionTimeOpen(false)}
+        meal={'manual' as Meal}
+        date={date}
+        entries={entries}
+        initialTime={sessionTime ?? (entries[0]?.logged_at ? localTimeInputValueFromLoggedAt(entries[0].logged_at) : nowHHmm())}
+        onSaved={(t) => onSessionTime(t)}
+      />
     </>
   );
 }
