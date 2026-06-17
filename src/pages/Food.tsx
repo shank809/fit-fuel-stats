@@ -1073,6 +1073,15 @@ function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, on
         </div>
       )}
       <LoggedAtTimeDialog entry={timeEdit} onClose={() => setTimeEdit(null)} />
+      <SectionTimeDialog
+        open={sectionTimeOpen}
+        onClose={() => setSectionTimeOpen(false)}
+        meal={'manual' as Meal}
+        date={date}
+        entries={entries}
+        initialTime={sessionTime ?? (entries[0]?.logged_at ? localTimeInputValueFromLoggedAt(entries[0].logged_at) : nowHHmm())}
+        onSaved={(t) => onSessionTime(t)}
+      />
     </>
   );
 }
