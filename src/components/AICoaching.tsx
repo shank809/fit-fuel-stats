@@ -81,43 +81,18 @@ export function AICoaching({ foods, workouts, steps, targets, tags, recoveryScor
   const generateCoaching = useMutation({
     mutationFn: async () => {
       if (!nvidiaKey || !nvidiaKey.startsWith('nvapi-')) {
-        throw new Error('NVIDIA API key not configured');
+        throw new Error('NVIDIA API key not configured. Add it in Settings.');
       }
 
-      const systemPrompt = `You are a precision fitness and nutrition coach. Analyse the user's data and respond in exactly four sections:
-RECOVERY (2 sentences): score readiness 1-10 and explain why.
-TODAY (2-3 sentences): assess nutrition and training so far, be specific about gaps.
-TOMORROW (3 bullet points): specific actionable recommendations referencing actual numbers from their data, not generic advice.
-RECIPE (1 suggestion): one specific meal that closes the biggest macro gap, fits remaining calories, avoids foods already logged today, state meal name ingredients and exact macros.`;
-
-      const response = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${nvidiaKey}`,
-        },
-        body: JSON.stringify({
-          model: 'meta/llama-3.1-70b-instruct',
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: `Here is my fitness data for today:\n\n${JSON.stringify(coachingData, null, 2)}` },
-          ],
-          temperature: 0.7,
-          max_tokens: 800,
-        }),
+      const { data, error } = await supabase.functions.invoke('nvidia-coaching', {
+        body: { nvidiaKey, coachingData },
       });
 
-      if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`API error: ${response.status} - ${text}`);
-      }
+      if (error) throw new Error(error.message || 'Coaching request failed');
+      if (data?.error) throw new Error(data.error);
 
-      const data = await response.json();
-      const content = data.choices?.[0]?.message?.content || '';
-
-      // Parse the response into sections
-      const sections = parseCoachingResponse(content);
-      return sections;
+      const content: string = data?.content || '';
+      return parseCoachingResponse(content);
     },
     onSuccess: (data) => {
       setCachedResponse(data);
