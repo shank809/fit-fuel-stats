@@ -6,11 +6,25 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-const systemPrompt = `You are a precision fitness and nutrition coach. Analyse the user's data and respond in exactly four sections:
+const dailyPrompt = `You are a precision fitness and nutrition coach. Analyse the user's data and respond in exactly four sections:
 RECOVERY (2 sentences): score readiness 1-10 and explain why.
 TODAY (2-3 sentences): assess nutrition and training so far, be specific about gaps.
 TOMORROW (3 bullet points): specific actionable recommendations referencing actual numbers from their data, not generic advice.
 RECIPE (1 suggestion): one specific meal that closes the biggest macro gap, fits remaining calories, avoids foods already logged today, state meal name ingredients and exact macros.`;
+
+const weeklyPrompt = `You are a fitness coach reviewing a client's week. Analyse their data and give:
+WEEK SUMMARY (3 sentences): what went well and what didn't based on actual numbers.
+PATTERNS (2 bullet points): identify the biggest nutrition or training pattern that needs addressing.
+NEXT WEEK TARGETS (3 bullet points): specific measurable targets for next week based on this week's gaps.`;
+
+// Always return HTTP 200 so the error text reaches the browser
+// (supabase.functions.invoke swallows non-2xx bodies).
+function json(payload: unknown) {
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -18,73 +32,111 @@ serve(async (req) => {
   }
 
   try {
-    const { nvidiaKey, coachingData } = await req.json();
+    const body = await req.json().catch(() => ({}));
+    const rawKey = typeof body?.nvidiaKey === "string" ? body.nvidiaKey.trim() : "";
+    const coachingData = body?.coachingData;
+    const mode = body?.mode === "weekly" ? "weekly" : "daily";
+    const userPrefix = mode === "weekly"
+      ? "Here is my fitness data for the week"
+      : "Here is my fitness data for today";
 
-    if (!nvidiaKey || typeof nvidiaKey !== "string" || !nvidiaKey.startsWith("nvapi-")) {
-      return new Response(
-        JSON.stringify({ error: "Invalid or missing NVIDIA API key. Add it in Settings." }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+    if (!rawKey) {
+      return json({ error: "Add your NVIDIA API key in Settings to enable coaching" });
+    }
+    if (!rawKey.startsWith("nvapi-")) {
+      return json({ error: "API key invalid — NVIDIA keys start with 'nvapi-'. Check your key in Settings" });
     }
     if (!coachingData) {
-      return new Response(JSON.stringify({ error: "coachingData required" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return json({ error: "No data to analyse yet — log some food or training first" });
     }
 
-    const r = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${nvidiaKey}`,
-      },
-      body: JSON.stringify({
-        model: "meta/llama-3.1-70b-instruct",
-        messages: [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: `Here is my fitness data for today:\n\n${JSON.stringify(coachingData, null, 2)}`,
-          },
-        ],
-        temperature: 0.7,
-        max_tokens: 800,
-      }),
+    const requestBody = {
+      model: "meta/llama-3.1-70b-instruct",
+      messages: [
+        { role: "system", content: mode === "weekly" ? weeklyPrompt : dailyPrompt },
+        {
+          role: "user",
+          content: `${userPrefix}:\n\n${JSON.stringify(coachingData, null, 2)}`,
+        },
+      ],
+      max_tokens: 1000,
+      temperature: 0.7,
+    };
+
+    console.log("nvidia-coaching request", {
+      mode,
+      model: requestBody.model,
+      keyPrefix: `${rawKey.slice(0, 9)}…`,
+      payloadBytes: JSON.stringify(requestBody).length,
     });
+
+    let r: Response;
+    try {
+      r = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${rawKey}`,
+        },
+        body: JSON.stringify(requestBody),
+      });
+    } catch (netErr) {
+      console.error("nvidia-coaching network failure", netErr);
+      return json({ error: "NVIDIA service unavailable — try again in a few minutes" });
+    }
+
+    const text = await r.text();
 
     if (!r.ok) {
-      const text = await r.text();
-      console.error("NVIDIA API error", r.status, text);
+      console.error("NVIDIA API error", r.status, text.slice(0, 2000));
+      let detail = "";
+      try {
+        const parsed = JSON.parse(text);
+        detail = parsed?.detail || parsed?.error?.message || parsed?.message || "";
+      } catch {
+        detail = text.slice(0, 300);
+      }
+
       if (r.status === 401 || r.status === 403) {
-        return new Response(
-          JSON.stringify({ error: "Your NVIDIA API key was rejected. Check it in Settings." }),
-          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-        );
+        return json({ error: "API key invalid — check your key in Settings", status: r.status, detail });
+      }
+      if (r.status === 402) {
+        return json({
+          error: "NVIDIA credits expired — generate a new key at build.nvidia.com",
+          status: r.status,
+          detail,
+        });
       }
       if (r.status === 429) {
-        return new Response(
-          JSON.stringify({ error: "NVIDIA rate limit hit, try again shortly." }),
-          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-        );
+        return json({ error: "NVIDIA rate limit hit — try again shortly", status: r.status, detail });
       }
-      return new Response(JSON.stringify({ error: `NVIDIA API error (${r.status})` }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      if (r.status >= 500) {
+        return json({
+          error: "NVIDIA service unavailable — try again in a few minutes",
+          status: r.status,
+          detail,
+        });
+      }
+      return json({ error: `NVIDIA error ${r.status}: ${detail || "unknown error"}`, status: r.status, detail });
     }
 
-    const j = await r.json();
-    const content = j.choices?.[0]?.message?.content || "";
-    return new Response(JSON.stringify({ content }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    let j: any;
+    try {
+      j = JSON.parse(text);
+    } catch {
+      console.error("nvidia-coaching unparsable response", text.slice(0, 500));
+      return json({ error: "NVIDIA returned an unreadable response — try again" });
+    }
+
+    const content = j?.choices?.[0]?.message?.content || "";
+    if (!content) {
+      console.error("nvidia-coaching empty content", JSON.stringify(j).slice(0, 500));
+      return json({ error: "NVIDIA returned an empty response — try again" });
+    }
+
+    return json({ content });
   } catch (e) {
     console.error("nvidia-coaching error", e);
-    return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : "unknown error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+    return json({ error: e instanceof Error ? e.message : "Unknown coaching error" });
   }
 });
