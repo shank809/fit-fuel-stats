@@ -42,47 +42,31 @@ export function AIWeeklySummary({ weekStart, weekEnd, weeklyData }: WeeklySummar
 
   const generateSummary = useMutation({
     mutationFn: async () => {
-      if (!nvidiaKey || !nvidiaKey.startsWith('nvapi-')) {
-        throw new Error('NVIDIA API key not configured');
+      const key = (nvidiaKey || '').trim();
+      if (!key) {
+        throw new Error('Add your NVIDIA API key in Settings to enable coaching');
       }
 
-      const systemPrompt = `You are a fitness coach reviewing a client's week. Analyse their data and give:
-WEEK SUMMARY (3 sentences): what went well and what didn't based on actual numbers.
-PATTERNS (2 bullet points): identify the biggest nutrition or training pattern that needs addressing.
-NEXT WEEK TARGETS (3 bullet points): specific measurable targets for next week based on this week's gaps.`;
-
-      const response = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${nvidiaKey}`,
+      const { data, error } = await supabase.functions.invoke('nvidia-coaching', {
+        body: {
+          nvidiaKey: key,
+          mode: 'weekly',
+          coachingData: { weekStart, weekEnd, ...weeklyData },
         },
-        body: JSON.stringify({
-          model: 'meta/llama-3.1-70b-instruct',
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: `Here is my fitness data for the week of ${weekStart} to ${weekEnd}:\n\n${JSON.stringify(weeklyData, null, 2)}` },
-          ],
-          temperature: 0.7,
-          max_tokens: 600,
-        }),
       });
 
-      if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`API error: ${response.status}`);
+      if (error) {
+        console.error('[AIWeeklySummary] edge function transport error', error);
+        throw new Error(`Summary request failed: ${error.message || 'network error'}`);
+      }
+      if (data?.error) {
+        console.error('[AIWeeklySummary] summary error response', data);
+        throw new Error(data.error);
       }
 
-      const data = await response.json();
-      const content = data.choices?.[0]?.message?.content || '';
+      return parseSummaryResponse(data?.content || '');
+    },
 
-      const sections = parseSummaryResponse(content);
-      return sections;
-    },
-    onSuccess: (data) => {
-      setCachedResponse(data);
-      setCacheTime(Date.now());
-    },
   });
 
   // Load cached response from localStorage
