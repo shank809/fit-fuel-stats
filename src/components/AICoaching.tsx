@@ -80,20 +80,35 @@ export function AICoaching({ foods, workouts, steps, targets, tags, recoveryScor
 
   const generateCoaching = useMutation({
     mutationFn: async () => {
-      if (!nvidiaKey || !nvidiaKey.startsWith('nvapi-')) {
-        throw new Error('NVIDIA API key not configured. Add it in Settings.');
+      const key = (nvidiaKey || '').trim();
+      if (!key) {
+        throw new Error('Add your NVIDIA API key in Settings to enable coaching');
       }
 
-      const { data, error } = await supabase.functions.invoke('nvidia-coaching', {
-        body: { nvidiaKey, coachingData },
+      console.log('[AICoaching] invoking nvidia-coaching', {
+        keyPrefix: key.slice(0, 9) + '…',
+        date,
+        foods: coachingData.foods.length,
+        workouts: coachingData.workouts.length,
       });
 
-      if (error) throw new Error(error.message || 'Coaching request failed');
-      if (data?.error) throw new Error(data.error);
+      const { data, error } = await supabase.functions.invoke('nvidia-coaching', {
+        body: { nvidiaKey: key, coachingData, mode: 'daily' },
+      });
+
+      if (error) {
+        console.error('[AICoaching] edge function transport error', error);
+        throw new Error(`Coaching request failed: ${error.message || 'network error'}`);
+      }
+      if (data?.error) {
+        console.error('[AICoaching] coaching error response', data);
+        throw new Error(data.error);
+      }
 
       const content: string = data?.content || '';
       return parseCoachingResponse(content);
     },
+
     onSuccess: (data) => {
       setCachedResponse(data);
       setCacheTime(Date.now());
