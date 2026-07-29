@@ -66,8 +66,12 @@ export function AIWeeklySummary({ weekStart, weekEnd, weeklyData }: WeeklySummar
 
       return parseSummaryResponse(data?.content || '');
     },
-
+    onSuccess: (data) => {
+      setCachedResponse(data);
+      setCacheTime(Date.now());
+    },
   });
+
 
   // Load cached response from localStorage
   useEffect(() => {
