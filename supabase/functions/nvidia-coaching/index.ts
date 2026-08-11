@@ -51,7 +51,7 @@ serve(async (req) => {
     }
 
     const requestBody = {
-      model: "meta/llama-3.1-70b-instruct",
+      model: "meta/llama-3.3-70b-instruct",
       messages: [
         { role: "system", content: mode === "weekly" ? weeklyPrompt : dailyPrompt },
         {
@@ -59,9 +59,11 @@ serve(async (req) => {
           content: `${userPrefix}:\n\n${JSON.stringify(coachingData, null, 2)}`,
         },
       ],
-      max_tokens: 1000,
+      max_tokens: 600,
       temperature: 0.7,
+      stream: true,
     };
+
 
     console.log("nvidia-coaching request", {
       mode,
@@ -85,9 +87,10 @@ serve(async (req) => {
       return json({ error: "NVIDIA service unavailable — try again in a few minutes" });
     }
 
-    const text = await r.text();
+
 
     if (!r.ok) {
+      const text = await r.text();
       console.error("NVIDIA API error", r.status, text.slice(0, 2000));
       let detail = "";
       try {
@@ -120,21 +123,47 @@ serve(async (req) => {
       return json({ error: `NVIDIA error ${r.status}: ${detail || "unknown error"}`, status: r.status, detail });
     }
 
-    let j: any;
+    // Consume the SSE stream so the connection keeps receiving bytes
+    // (a buffered request can exceed the platform timeout and hang).
+    let content = "";
     try {
-      j = JSON.parse(text);
-    } catch {
-      console.error("nvidia-coaching unparsable response", text.slice(0, 500));
-      return json({ error: "NVIDIA returned an unreadable response — try again" });
+      const reader = r.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data:")) continue;
+          const data = trimmed.slice(5).trim();
+          if (!data || data === "[DONE]") continue;
+          try {
+            const chunk = JSON.parse(data);
+            content += chunk?.choices?.[0]?.delta?.content || "";
+          } catch {
+            // ignore partial/keep-alive frames
+          }
+        }
+      }
+    } catch (streamErr) {
+      console.error("nvidia-coaching stream failure", streamErr);
+      if (!content) {
+        return json({ error: "Coaching stream interrupted — try again" });
+      }
     }
 
-    const content = j?.choices?.[0]?.message?.content || "";
-    if (!content) {
-      console.error("nvidia-coaching empty content", JSON.stringify(j).slice(0, 500));
+    if (!content.trim()) {
+      console.error("nvidia-coaching empty content");
       return json({ error: "NVIDIA returned an empty response — try again" });
     }
 
+    console.log("nvidia-coaching success", { chars: content.length });
     return json({ content });
+
   } catch (e) {
     console.error("nvidia-coaching error", e);
     return json({ error: e instanceof Error ? e.message : "Unknown coaching error" });
