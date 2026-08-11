@@ -85,16 +85,13 @@ export function AICoaching({ foods, workouts, steps, targets, tags, recoveryScor
         throw new Error('Add your NVIDIA API key in Settings to enable coaching');
       }
 
-      console.log('[AICoaching] invoking nvidia-coaching', {
-        keyPrefix: key.slice(0, 9) + '…',
-        date,
-        foods: coachingData.foods.length,
-        workouts: coachingData.workouts.length,
-      });
-
-      const { data, error } = await supabase.functions.invoke('nvidia-coaching', {
+      const request = supabase.functions.invoke('nvidia-coaching', {
         body: { nvidiaKey: key, coachingData, mode: 'daily' },
       });
+      const timeout = new Promise<never>((_, reject) => {
+        window.setTimeout(() => reject(new Error('Coaching took too long — please try again')), 55_000);
+      });
+      const { data, error } = await Promise.race([request, timeout]);
 
       if (error) {
         console.error('[AICoaching] edge function transport error', error);

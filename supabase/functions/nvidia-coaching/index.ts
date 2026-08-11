@@ -51,7 +51,7 @@ serve(async (req) => {
     }
 
     const requestBody = {
-      model: "meta/llama-3.3-70b-instruct",
+      model: "meta/llama-3.1-8b-instruct",
       messages: [
         { role: "system", content: mode === "weekly" ? weeklyPrompt : dailyPrompt },
         {
@@ -59,16 +59,15 @@ serve(async (req) => {
           content: `${userPrefix}:\n\n${JSON.stringify(coachingData, null, 2)}`,
         },
       ],
-      max_tokens: 600,
-      temperature: 0.7,
-      stream: true,
+      max_tokens: 450,
+      temperature: 0.6,
+      stream: false,
     };
 
 
     console.log("nvidia-coaching request", {
       mode,
       model: requestBody.model,
-      keyPrefix: `${rawKey.slice(0, 9)}…`,
       payloadBytes: JSON.stringify(requestBody).length,
     });
 
@@ -81,6 +80,7 @@ serve(async (req) => {
           Authorization: `Bearer ${rawKey}`,
         },
         body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(45_000),
       });
     } catch (netErr) {
       console.error("nvidia-coaching network failure", netErr);
@@ -123,37 +123,13 @@ serve(async (req) => {
       return json({ error: `NVIDIA error ${r.status}: ${detail || "unknown error"}`, status: r.status, detail });
     }
 
-    // Consume the SSE stream so the connection keeps receiving bytes
-    // (a buffered request can exceed the platform timeout and hang).
     let content = "";
     try {
-      const reader = r.body!.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith("data:")) continue;
-          const data = trimmed.slice(5).trim();
-          if (!data || data === "[DONE]") continue;
-          try {
-            const chunk = JSON.parse(data);
-            content += chunk?.choices?.[0]?.delta?.content || "";
-          } catch {
-            // ignore partial/keep-alive frames
-          }
-        }
-      }
-    } catch (streamErr) {
-      console.error("nvidia-coaching stream failure", streamErr);
-      if (!content) {
-        return json({ error: "Coaching stream interrupted — try again" });
-      }
+      const result = await r.json();
+      content = result?.choices?.[0]?.message?.content || "";
+    } catch (parseErr) {
+      console.error("nvidia-coaching response parse failure", parseErr);
+      return json({ error: "Coaching response could not be read — try again" });
     }
 
     if (!content.trim()) {
