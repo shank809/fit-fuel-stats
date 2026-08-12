@@ -55,11 +55,25 @@ serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const rawKey = typeof body?.nvidiaKey === "string" ? body.nvidiaKey.trim() : "";
-    const coachingData = body?.coachingData;
-    const mode = body?.mode === "weekly" ? "weekly" : "daily";
-    const userPrefix = mode === "weekly"
+    const feature = typeof body?.feature === "string" ? body.feature : "";
+    const isWorkout = feature === "workout_coach" || feature === "workout_feedback";
+
+    let mode = body?.mode === "weekly" ? "weekly" : "daily";
+    let systemPrompt = mode === "weekly" ? weeklyPrompt : dailyPrompt;
+    let userPrefix = mode === "weekly"
       ? "Here is my fitness data for the week"
       : "Here is my fitness data for today";
+    let coachingData = body?.coachingData;
+
+    if (isWorkout) {
+      mode = feature;
+      const { nvidiaKey: _k, ...rest } = body as Record<string, unknown>;
+      coachingData = rest;
+      systemPrompt = feature === "workout_coach" ? workoutPrompt : workoutFeedbackPrompt;
+      userPrefix = feature === "workout_coach"
+        ? "Here is my complete training history and today's check-in"
+        : "Here is the session I just completed";
+    }
 
     if (!rawKey) {
       return json({ error: "Add your NVIDIA API key in Settings to enable coaching" });
@@ -74,16 +88,17 @@ serve(async (req) => {
     const requestBody = {
       model: "meta/llama-3.1-8b-instruct",
       messages: [
-        { role: "system", content: mode === "weekly" ? weeklyPrompt : dailyPrompt },
+        { role: "system", content: systemPrompt },
         {
           role: "user",
           content: `${userPrefix}:\n\n${JSON.stringify(coachingData, null, 2)}`,
         },
       ],
-      max_tokens: 450,
-      temperature: 0.6,
+      max_tokens: isWorkout ? 700 : 450,
+      temperature: 0.5,
       stream: false,
     };
+
 
 
     console.log("nvidia-coaching request", {
