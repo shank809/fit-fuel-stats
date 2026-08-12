@@ -17,6 +17,27 @@ WEEK SUMMARY (3 sentences): what went well and what didn't based on actual numbe
 PATTERNS (2 bullet points): identify the biggest nutrition or training pattern that needs addressing.
 NEXT WEEK TARGETS (3 bullet points): specific measurable targets for next week based on this week's gaps.`;
 
+const workoutPrompt = `You are a precision strength coach with access to this user's complete training history. Generate a workout session.
+Rules:
+1. Recommend 4-6 exercises only
+2. For each exercise reference the previous weight and give a specific progression target — never vague
+3. Base progression on the actual history provided — if they did 14kg x 12 last time, tell them to try 14kg x 13 or 15kg x 10 with reasoning
+4. Order compound exercises before isolation
+5. If body feel is tired or very fatigued, reduce volume by 20% and note why
+6. If areas to avoid are specified, exclude exercises that stress those areas
+7. Respond in this exact format for each exercise:
+Exercise name
+Sets x Reps — Weight kg
+Why: one sentence explaining the progression logic
+8. End with one sentence: what success looks like today`;
+
+const workoutFeedbackPrompt = `You are a precision strength coach reviewing a session the user just completed. Use the actual numbers provided. Respond in exactly this format:
+VOLUME: one sentence comparing today's volume to the last session for this muscle, including the percentage change.
+BESTS: one sentence naming any personal bests hit today, or say none were hit.
+NEXT: one sentence on what to focus on next session for this muscle.
+REST: state the recommended number of rest days before training this muscle again, as a number followed by a short reason.`;
+
+
 // Always return HTTP 200 so the error text reaches the browser
 // (supabase.functions.invoke swallows non-2xx bodies).
 function json(payload: unknown) {
@@ -34,11 +55,25 @@ serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const rawKey = typeof body?.nvidiaKey === "string" ? body.nvidiaKey.trim() : "";
-    const coachingData = body?.coachingData;
-    const mode = body?.mode === "weekly" ? "weekly" : "daily";
-    const userPrefix = mode === "weekly"
+    const feature = typeof body?.feature === "string" ? body.feature : "";
+    const isWorkout = feature === "workout_coach" || feature === "workout_feedback";
+
+    let mode = body?.mode === "weekly" ? "weekly" : "daily";
+    let systemPrompt = mode === "weekly" ? weeklyPrompt : dailyPrompt;
+    let userPrefix = mode === "weekly"
       ? "Here is my fitness data for the week"
       : "Here is my fitness data for today";
+    let coachingData = body?.coachingData;
+
+    if (isWorkout) {
+      mode = feature;
+      const { nvidiaKey: _k, ...rest } = body as Record<string, unknown>;
+      coachingData = rest;
+      systemPrompt = feature === "workout_coach" ? workoutPrompt : workoutFeedbackPrompt;
+      userPrefix = feature === "workout_coach"
+        ? "Here is my complete training history and today's check-in"
+        : "Here is the session I just completed";
+    }
 
     if (!rawKey) {
       return json({ error: "Add your NVIDIA API key in Settings to enable coaching" });
@@ -53,16 +88,17 @@ serve(async (req) => {
     const requestBody = {
       model: "meta/llama-3.1-8b-instruct",
       messages: [
-        { role: "system", content: mode === "weekly" ? weeklyPrompt : dailyPrompt },
+        { role: "system", content: systemPrompt },
         {
           role: "user",
           content: `${userPrefix}:\n\n${JSON.stringify(coachingData, null, 2)}`,
         },
       ],
-      max_tokens: 450,
-      temperature: 0.6,
+      max_tokens: isWorkout ? 700 : 450,
+      temperature: 0.5,
       stream: false,
     };
+
 
 
     console.log("nvidia-coaching request", {
