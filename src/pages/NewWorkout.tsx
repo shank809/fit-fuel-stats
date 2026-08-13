@@ -80,20 +80,34 @@ export default function NewWorkout() {
 
   const save = useMutation({
     mutationFn: async () => {
-      const { data: w, error } = await supabase.from('workouts').insert({
-        user_id: user!.id, log_date: date,
-        name: name || null,
-        duration_min: duration ? Number(duration) : null,
-        notes: notes || null,
-      }).select('id').single();
-      if (error) throw error;
+      let workoutId = editId;
+      if (editId) {
+        const { error } = await supabase.from('workouts').update({
+          log_date: date,
+          name: name || null,
+          duration_min: duration ? Number(duration) : null,
+          notes: notes || null,
+        }).eq('id', editId);
+        if (error) throw error;
+        const { error: eDel } = await supabase.from('workout_sets').delete().eq('workout_id', editId);
+        if (eDel) throw eDel;
+      } else {
+        const { data: w, error } = await supabase.from('workouts').insert({
+          user_id: user!.id, log_date: date,
+          name: name || null,
+          duration_min: duration ? Number(duration) : null,
+          notes: notes || null,
+        }).select('id').single();
+        if (error) throw error;
+        workoutId = w.id;
+      }
       const setsRows: any[] = [];
       exs.forEach(ex => {
         if (!ex.exercise.trim()) return;
         ex.sets.forEach((s, i) => {
           if (!s.reps && !s.weight && !s.duration) return;
           setsRows.push({
-            workout_id: w.id, user_id: user!.id, exercise: ex.exercise.trim(),
+            workout_id: workoutId, user_id: user!.id, exercise: ex.exercise.trim(),
             set_number: i + 1,
             reps: s.reps ? parseInt(s.reps) : null,
             weight_kg: s.weight ? Number(s.weight) : null,
@@ -107,11 +121,14 @@ export default function NewWorkout() {
       }
     },
     onSuccess: () => {
-      toast.success('Workout saved');
+      toast.success(editId ? 'Workout updated' : 'Workout saved');
       qc.invalidateQueries({ queryKey: ['workouts'] });
       qc.invalidateQueries({ queryKey: ['workouts_all'] });
+      qc.invalidateQueries({ queryKey: ['workouts_calendar'] });
+      qc.invalidateQueries({ queryKey: ['workout_analysis'] });
       nav('/workouts');
     },
+
     onError: (e: any) => toast.error(e.message),
   });
 
