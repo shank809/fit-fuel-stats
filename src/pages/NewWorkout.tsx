@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+
 import PageHeader from '@/components/PageHeader';
 import DayStrip from '@/components/DayStrip';
 import { DateBanner } from '@/components/DateBanner';
