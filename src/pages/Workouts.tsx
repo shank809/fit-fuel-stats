@@ -15,8 +15,10 @@ import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
 import { TrainingLoadMap } from '@/components/TrainingLoadMap';
 import { useTrainingLoad } from '@/hooks/useTrainingLoad';
+import AIWorkoutCoach from '@/components/AIWorkoutCoach';
 
-type ViewMode = 'log' | 'calendar' | 'load';
+type ViewMode = 'log' | 'calendar' | 'load' | 'coach';
+
 
 const MUSCLE_SHORT: Record<MuscleGroup, string> = {
   chest: 'CH', back: 'BK', legs: 'LG', shoulders: 'SH',
