@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { todayISO, resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup } from '@/lib/macros';
 import { useExerciseTags, useTagExercise } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
@@ -27,6 +27,8 @@ export default function NewWorkout() {
   const nav = useNavigate();
   const { user } = useAuth();
   const qc = useQueryClient();
+  const [params] = useSearchParams();
+  const editId = params.get('edit');
   const { selectedDate: contextDate, setSelectedDate: setContextDate, resetToToday } = useDate();
   const [date, setDate] = useState<string>(contextDate);
   const [name, setName] = useState('');
@@ -37,10 +39,44 @@ export default function NewWorkout() {
   const { data: tags = {} } = useExerciseTags();
   const tagMutation = useTagExercise();
 
+  const { data: existing } = useQuery({
+    queryKey: ['workout_edit', editId],
+    enabled: !!editId && !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('workouts')
+        .select('*, workout_sets(*)')
+        .eq('id', editId!)
+        .single();
+      if (error) throw error;
+      return data as any;
+    },
+  });
+
+  useEffect(() => {
+    if (!existing) return;
+    setDate(existing.log_date);
+    setName(existing.name ?? '');
+    setDuration(existing.duration_min ? String(existing.duration_min) : '');
+    setNotes(existing.notes ?? '');
+    const grouped = new Map<string, ExerciseDraft>();
+    for (const s of [...(existing.workout_sets ?? [])].sort((a: any, b: any) => a.set_number - b.set_number)) {
+      if (!grouped.has(s.exercise)) grouped.set(s.exercise, { exercise: s.exercise, sets: [] });
+      grouped.get(s.exercise)!.sets.push({
+        reps: s.reps != null ? String(s.reps) : '',
+        weight: s.weight_kg != null ? String(s.weight_kg) : '',
+        duration: s.duration_sec != null ? String(s.duration_sec) : '',
+      });
+    }
+    const list = Array.from(grouped.values());
+    setExs(list.length ? list : [{ exercise: '', sets: [{ reps: '', weight: '' }] }]);
+  }, [existing]);
+
   function handleDateChange(d: string) {
     setDate(d);
     setContextDate(d);
   }
+
 
   const save = useMutation({
     mutationFn: async () => {
