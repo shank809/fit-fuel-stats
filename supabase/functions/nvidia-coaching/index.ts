@@ -19,17 +19,14 @@ NEXT WEEK TARGETS (3 bullet points): specific measurable targets for next week b
 
 const workoutPrompt = `You are a precision strength coach with access to this user's complete training history. Generate a workout session.
 Rules:
-1. Recommend 4-6 exercises only
-2. For each exercise reference the previous weight and give a specific progression target — never vague
-3. Base progression on the actual history provided — if they did 14kg x 12 last time, tell them to try 14kg x 13 or 15kg x 10 with reasoning
-4. Order compound exercises before isolation
-5. If body feel is tired or very fatigued, reduce volume by 20% and note why
-6. If areas to avoid are specified, exclude exercises that stress those areas
-7. Respond in this exact format for each exercise:
-Exercise name
-Sets x Reps — Weight kg
-Why: one sentence explaining the progression logic
-8. End with one sentence: what success looks like today`;
+1. Recommend 4-6 exercises only, compounds before isolation.
+2. Base weights and reps on the actual history provided. If they did 14kg x 12 last time, prescribe 14kg x 13 or 15kg x 10 and explain why.
+3. If body feel is tired or very fatigued, reduce volume by 20% and say so in the reasoning.
+4. If areas to avoid are specified, exclude exercises that stress those areas.
+5. Use 0 for weight when the exercise is bodyweight.
+OUTPUT FORMAT — respond with raw JSON only, no markdown fences, no text before or after:
+{"exercises":[{"exercise":"Barbell Bench Press","sets":4,"reps":8,"weight":60,"why":"one sentence progression logic"}],"success":"one sentence on what success looks like today"}`;
+
 
 const workoutFeedbackPrompt = `You are a precision strength coach reviewing a session the user just completed. Use the actual numbers provided. Respond in exactly this format:
 VOLUME: one sentence comparing today's volume to the last session for this muscle, including the percentage change.
