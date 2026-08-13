@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { Plus, Trash2, Dumbbell, Calendar, ChevronLeft, ChevronRight, X, TrendingUp } from 'lucide-react';
+import { Plus, Trash2, Dumbbell, Calendar, ChevronLeft, ChevronRight, X, TrendingUp, Sparkles, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { todayISO, MUSCLE_LABEL, resolveMuscleGroup, type MuscleGroup } from '@/lib/macros';
@@ -15,8 +15,10 @@ import { useExerciseTags } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
 import { TrainingLoadMap } from '@/components/TrainingLoadMap';
 import { useTrainingLoad } from '@/hooks/useTrainingLoad';
+import AIWorkoutCoach from '@/components/AIWorkoutCoach';
 
-type ViewMode = 'log' | 'calendar' | 'load';
+type ViewMode = 'log' | 'calendar' | 'load' | 'coach';
+
 
 const MUSCLE_SHORT: Record<MuscleGroup, string> = {
   chest: 'CH', back: 'BK', legs: 'LG', shoulders: 'SH',
@@ -53,18 +55,21 @@ export default function Workouts() {
         </Link>
       } />
 
-      {view !== 'load' && <DateBanner date={selectedDate} onGoToToday={resetToToday} />}
+      {view !== 'load' && view !== 'coach' && <DateBanner date={selectedDate} onGoToToday={resetToToday} />}
 
       <div className="mb-4">
-        <ToggleGroup type="single" value={view} onValueChange={(v) => v && onChangeView(v as ViewMode)} className="bg-secondary rounded-xl p-1 w-full grid grid-cols-3">
-          <ToggleGroupItem value="log" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-sm h-9">
+        <ToggleGroup type="single" value={view} onValueChange={(v) => v && onChangeView(v as ViewMode)} className="bg-secondary rounded-xl p-1 w-full grid grid-cols-4">
+          <ToggleGroupItem value="log" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-xs h-9">
             Log
           </ToggleGroupItem>
-          <ToggleGroupItem value="calendar" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-sm h-9">
-            <Calendar className="h-4 w-4 mr-1.5" /> Calendar
+          <ToggleGroupItem value="calendar" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-xs h-9">
+            <Calendar className="h-4 w-4 mr-1" /> Cal
           </ToggleGroupItem>
-          <ToggleGroupItem value="load" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-sm h-9">
-            <TrendingUp className="h-4 w-4 mr-1.5" /> Load
+          <ToggleGroupItem value="load" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-xs h-9">
+            <TrendingUp className="h-4 w-4 mr-1" /> Load
+          </ToggleGroupItem>
+          <ToggleGroupItem value="coach" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-xs h-9">
+            <Sparkles className="h-4 w-4 mr-1" /> AI
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
@@ -72,6 +77,8 @@ export default function Workouts() {
       {view === 'log' && <WorkoutLog />}
       {view === 'calendar' && <WorkoutCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate} />}
       {view === 'load' && <WorkoutLoadView />}
+      {view === 'coach' && <AIWorkoutCoach />}
+
     </div>
   );
 }
@@ -145,9 +152,15 @@ function WorkoutLog() {
                     <div className="font-semibold">{w.name || 'Workout'}</div>
                     {w.duration_min && <div className="text-xs text-muted-foreground">{w.duration_min} min</div>}
                   </div>
-                  <button onClick={() => del.mutate(w.id)} className="p-1 text-muted-foreground hover:text-destructive">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Link to={`/workouts/new?edit=${w.id}`} className="p-1 text-muted-foreground hover:text-foreground" aria-label="Edit workout">
+                      <Pencil className="h-4 w-4" />
+                    </Link>
+                    <button onClick={() => del.mutate(w.id)} className="p-1 text-muted-foreground hover:text-destructive" aria-label="Delete workout">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
                 </div>
                 {w.workout_sets?.length > 0 && (
                   <ExerciseList sets={w.workout_sets} />

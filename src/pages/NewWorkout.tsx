@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+
 import PageHeader from '@/components/PageHeader';
 import DayStrip from '@/components/DayStrip';
 import { DateBanner } from '@/components/DateBanner';
@@ -9,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { todayISO, resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup } from '@/lib/macros';
 import { useExerciseTags, useTagExercise } from '@/hooks/useExerciseTags';
 import { useDate } from '@/contexts/DateContext';
@@ -26,6 +27,8 @@ export default function NewWorkout() {
   const nav = useNavigate();
   const { user } = useAuth();
   const qc = useQueryClient();
+  const [params] = useSearchParams();
+  const editId = params.get('edit');
   const { selectedDate: contextDate, setSelectedDate: setContextDate, resetToToday } = useDate();
   const [date, setDate] = useState<string>(contextDate);
   const [name, setName] = useState('');
@@ -36,27 +39,75 @@ export default function NewWorkout() {
   const { data: tags = {} } = useExerciseTags();
   const tagMutation = useTagExercise();
 
+  const { data: existing } = useQuery({
+    queryKey: ['workout_edit', editId],
+    enabled: !!editId && !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('workouts')
+        .select('*, workout_sets(*)')
+        .eq('id', editId!)
+        .single();
+      if (error) throw error;
+      return data as any;
+    },
+  });
+
+  useEffect(() => {
+    if (!existing) return;
+    setDate(existing.log_date);
+    setName(existing.name ?? '');
+    setDuration(existing.duration_min ? String(existing.duration_min) : '');
+    setNotes(existing.notes ?? '');
+    const grouped = new Map<string, ExerciseDraft>();
+    for (const s of [...(existing.workout_sets ?? [])].sort((a: any, b: any) => a.set_number - b.set_number)) {
+      if (!grouped.has(s.exercise)) grouped.set(s.exercise, { exercise: s.exercise, sets: [] });
+      grouped.get(s.exercise)!.sets.push({
+        reps: s.reps != null ? String(s.reps) : '',
+        weight: s.weight_kg != null ? String(s.weight_kg) : '',
+        duration: s.duration_sec != null ? String(s.duration_sec) : '',
+      });
+    }
+    const list = Array.from(grouped.values());
+    setExs(list.length ? list : [{ exercise: '', sets: [{ reps: '', weight: '' }] }]);
+  }, [existing]);
+
   function handleDateChange(d: string) {
     setDate(d);
     setContextDate(d);
   }
 
+
   const save = useMutation({
     mutationFn: async () => {
-      const { data: w, error } = await supabase.from('workouts').insert({
-        user_id: user!.id, log_date: date,
-        name: name || null,
-        duration_min: duration ? Number(duration) : null,
-        notes: notes || null,
-      }).select('id').single();
-      if (error) throw error;
+      let workoutId = editId;
+      if (editId) {
+        const { error } = await supabase.from('workouts').update({
+          log_date: date,
+          name: name || null,
+          duration_min: duration ? Number(duration) : null,
+          notes: notes || null,
+        }).eq('id', editId);
+        if (error) throw error;
+        const { error: eDel } = await supabase.from('workout_sets').delete().eq('workout_id', editId);
+        if (eDel) throw eDel;
+      } else {
+        const { data: w, error } = await supabase.from('workouts').insert({
+          user_id: user!.id, log_date: date,
+          name: name || null,
+          duration_min: duration ? Number(duration) : null,
+          notes: notes || null,
+        }).select('id').single();
+        if (error) throw error;
+        workoutId = w.id;
+      }
       const setsRows: any[] = [];
       exs.forEach(ex => {
         if (!ex.exercise.trim()) return;
         ex.sets.forEach((s, i) => {
           if (!s.reps && !s.weight && !s.duration) return;
           setsRows.push({
-            workout_id: w.id, user_id: user!.id, exercise: ex.exercise.trim(),
+            workout_id: workoutId, user_id: user!.id, exercise: ex.exercise.trim(),
             set_number: i + 1,
             reps: s.reps ? parseInt(s.reps) : null,
             weight_kg: s.weight ? Number(s.weight) : null,
@@ -70,11 +121,14 @@ export default function NewWorkout() {
       }
     },
     onSuccess: () => {
-      toast.success('Workout saved');
+      toast.success(editId ? 'Workout updated' : 'Workout saved');
       qc.invalidateQueries({ queryKey: ['workouts'] });
       qc.invalidateQueries({ queryKey: ['workouts_all'] });
+      qc.invalidateQueries({ queryKey: ['workouts_calendar'] });
+      qc.invalidateQueries({ queryKey: ['workout_analysis'] });
       nav('/workouts');
     },
+
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -117,7 +171,7 @@ export default function NewWorkout() {
 
   return (
     <div className="px-5 pb-8">
-      <PageHeader title="New workout" back="/workouts" />
+      <PageHeader title={editId ? 'Edit workout' : 'New workout'} back="/workouts" />
 
       <DayStrip date={date} onChange={handleDateChange} />
       <DateBanner date={date} onGoToToday={() => { handleDateChange(todayISO()); resetToToday(); }} />
@@ -201,7 +255,7 @@ export default function NewWorkout() {
         <Textarea placeholder="Notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} />
 
         <Button onClick={() => save.mutate()} disabled={save.isPending} className="w-full h-12">
-          {save.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Save workout
+          {save.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} {editId ? 'Update workout' : 'Save workout'}
         </Button>
       </div>
     </div>
