@@ -45,7 +45,30 @@ function uid() {
 }
 
 export function parsePlan(text: string): { items: PlanItem[]; success: string } {
+  // Preferred path: the model returns raw JSON.
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (jsonMatch) {
+    try {
+      const obj = JSON.parse(jsonMatch[0]);
+      const list = Array.isArray(obj?.exercises) ? obj.exercises : [];
+      const items: PlanItem[] = list
+        .map((e: any) => ({
+          id: uid(),
+          exercise: String(e?.exercise ?? e?.name ?? '').trim(),
+          sets: Math.max(1, Math.min(12, Number(e?.sets) || 3)),
+          reps: Math.max(1, Number(e?.reps) || 10),
+          weight: Number(e?.weight) || 0,
+          why: String(e?.why ?? e?.reason ?? '').trim(),
+        }))
+        .filter((e: PlanItem) => e.exercise.length > 0);
+      if (items.length) return { items, success: String(obj?.success ?? '').trim() };
+    } catch {
+      // fall through to text parsing
+    }
+  }
+
   const lines = text.split('\n').map(l => l.replace(/\*\*/g, '').trim()).filter(Boolean);
+
   const items: PlanItem[] = [];
   let success = '';
   let pendingName = '';
