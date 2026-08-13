@@ -171,7 +171,7 @@ export default function NewWorkout() {
 
   return (
     <div className="px-5 pb-8">
-      <PageHeader title="New workout" back="/workouts" />
+      <PageHeader title={editId ? 'Edit workout' : 'New workout'} back="/workouts" />
 
       <DayStrip date={date} onChange={handleDateChange} />
       <DateBanner date={date} onGoToToday={() => { handleDateChange(todayISO()); resetToToday(); }} />
@@ -255,7 +255,7 @@ export default function NewWorkout() {
         <Textarea placeholder="Notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} />
 
         <Button onClick={() => save.mutate()} disabled={save.isPending} className="w-full h-12">
-          {save.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Save workout
+          {save.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} {editId ? 'Update workout' : 'Save workout'}
         </Button>
       </div>
     </div>
