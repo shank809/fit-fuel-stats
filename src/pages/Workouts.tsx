@@ -55,18 +55,21 @@ export default function Workouts() {
         </Link>
       } />
 
-      {view !== 'load' && <DateBanner date={selectedDate} onGoToToday={resetToToday} />}
+      {view !== 'load' && view !== 'coach' && <DateBanner date={selectedDate} onGoToToday={resetToToday} />}
 
       <div className="mb-4">
-        <ToggleGroup type="single" value={view} onValueChange={(v) => v && onChangeView(v as ViewMode)} className="bg-secondary rounded-xl p-1 w-full grid grid-cols-3">
-          <ToggleGroupItem value="log" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-sm h-9">
+        <ToggleGroup type="single" value={view} onValueChange={(v) => v && onChangeView(v as ViewMode)} className="bg-secondary rounded-xl p-1 w-full grid grid-cols-4">
+          <ToggleGroupItem value="log" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-xs h-9">
             Log
           </ToggleGroupItem>
-          <ToggleGroupItem value="calendar" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-sm h-9">
-            <Calendar className="h-4 w-4 mr-1.5" /> Calendar
+          <ToggleGroupItem value="calendar" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-xs h-9">
+            <Calendar className="h-4 w-4 mr-1" /> Cal
           </ToggleGroupItem>
-          <ToggleGroupItem value="load" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-sm h-9">
-            <TrendingUp className="h-4 w-4 mr-1.5" /> Load
+          <ToggleGroupItem value="load" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-xs h-9">
+            <TrendingUp className="h-4 w-4 mr-1" /> Load
+          </ToggleGroupItem>
+          <ToggleGroupItem value="coach" className="rounded-lg data-[state=on]:bg-card data-[state=on]:shadow-sm text-xs h-9">
+            <Sparkles className="h-4 w-4 mr-1" /> AI
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
@@ -74,6 +77,8 @@ export default function Workouts() {
       {view === 'log' && <WorkoutLog />}
       {view === 'calendar' && <WorkoutCalendar selectedDate={selectedDate} onDateSelect={setSelectedDate} />}
       {view === 'load' && <WorkoutLoadView />}
+      {view === 'coach' && <AIWorkoutCoach />}
+
     </div>
   );
 }
