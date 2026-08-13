@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { Plus, Trash2, Dumbbell, Calendar, ChevronLeft, ChevronRight, X, TrendingUp } from 'lucide-react';
+import { Plus, Trash2, Dumbbell, Calendar, ChevronLeft, ChevronRight, X, TrendingUp, Sparkles, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { todayISO, MUSCLE_LABEL, resolveMuscleGroup, type MuscleGroup } from '@/lib/macros';
