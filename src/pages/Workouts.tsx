@@ -152,9 +152,15 @@ function WorkoutLog() {
                     <div className="font-semibold">{w.name || 'Workout'}</div>
                     {w.duration_min && <div className="text-xs text-muted-foreground">{w.duration_min} min</div>}
                   </div>
-                  <button onClick={() => del.mutate(w.id)} className="p-1 text-muted-foreground hover:text-destructive">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Link to={`/workouts/new?edit=${w.id}`} className="p-1 text-muted-foreground hover:text-foreground" aria-label="Edit workout">
+                      <Pencil className="h-4 w-4" />
+                    </Link>
+                    <button onClick={() => del.mutate(w.id)} className="p-1 text-muted-foreground hover:text-destructive" aria-label="Delete workout">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
                 </div>
                 {w.workout_sets?.length > 0 && (
                   <ExerciseList sets={w.workout_sets} />
