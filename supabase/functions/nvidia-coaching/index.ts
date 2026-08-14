@@ -17,15 +17,43 @@ WEEK SUMMARY (3 sentences): what went well and what didn't based on actual numbe
 PATTERNS (2 bullet points): identify the biggest nutrition or training pattern that needs addressing.
 NEXT WEEK TARGETS (3 bullet points): specific measurable targets for next week based on this week's gaps.`;
 
-const workoutPrompt = `You are a precision strength coach with access to this user's complete training history. Generate a workout session.
-Rules:
+function buildWorkoutPrompt(d: Record<string, unknown>) {
+  const dumbbells = Array.isArray(d.available_dumbbells) ? d.available_dumbbells as number[] : [];
+  const plates = Array.isArray(d.available_plates) ? d.available_plates as number[] : [];
+  const maxBar = Number(d.max_ez_bar_load_kg) || 0;
+  const dbList = dumbbells.length ? dumbbells.join(", ") + " kg" : "none";
+
+  return `You are a precision strength coach with access to this user's complete training history and their exact home equipment. Generate a workout session.
+
+EQUIPMENT RULES — CRITICAL:
+The user only has these dumbbells: ${dbList}
+${d.has_ez_bar ? `The user's EZ bar / barbell max load is: ${maxBar}kg (bar ${d.bar_weight_kg}kg, plate pairs available: ${plates.join(", ") || "none"}kg).` : "The user has NO EZ bar or barbell — do not prescribe any barbell exercise."}
+${d.has_bench ? `Bench available: ${d.bench_type}.` : "No bench — do not prescribe bench-based exercises."}
+${d.has_pullup_bar ? "Pull up bar available." : "No pull up bar — do not prescribe pull ups or chin ups."}
+${d.other_equipment ? `Other equipment: ${d.other_equipment}.` : ""}
+Never suggest a weight that is not in the available dumbbell list or that exceeds the max EZ bar load.
+For dumbbell exercises, only suggest weights from this exact list: ${dbList}.
+For EZ bar / barbell exercises, only suggest loads up to ${maxBar}kg, in increments achievable with the available plate pairs.
+Use 0 for weight when the exercise is bodyweight.
+
+PROGRESSION RULES:
+Base every weight suggestion on the actual last session data provided. Never invent weights.
+If the user did an exercise at Wkg x R reps last time:
+- reps at top of range (12+): move to the next weight available in their equipment
+- reps in middle of range (8-11): same weight, add 1-2 reps
+- reps at bottom of range (6-7): same weight, same reps, focus on form
+Always state the previous performance before the new target in the "why" field.
+Format: "Last session: 14kg x 12. Today: try 14kg x 13 or move to next available weight".
+If there is no history for an exercise, say so and start conservatively from the lightest sensible available weight.
+
+SESSION RULES:
 1. Recommend 4-6 exercises only, compounds before isolation.
-2. Base weights and reps on the actual history provided. If they did 14kg x 12 last time, prescribe 14kg x 13 or 15kg x 10 and explain why.
-3. If body feel is tired or very fatigued, reduce volume by 20% and say so in the reasoning.
-4. If areas to avoid are specified, exclude exercises that stress those areas.
-5. Use 0 for weight when the exercise is bodyweight.
+2. If body feel is tired or very fatigued, reduce volume by 20% and say so in the reasoning.
+3. If areas to avoid are specified, exclude exercises that stress those areas.
+
 OUTPUT FORMAT — respond with raw JSON only, no markdown fences, no text before or after:
-{"exercises":[{"exercise":"Barbell Bench Press","sets":4,"reps":8,"weight":60,"why":"one sentence progression logic"}],"success":"one sentence on what success looks like today"}`;
+{"exercises":[{"exercise":"Dumbbell Bench Press","sets":4,"reps":8,"weight":16,"why":"Last session: 14kg x 12. Today: 16kg x 8 as the next available dumbbell."}],"success":"one sentence on what success looks like today"}`;
+}
 
 
 const workoutFeedbackPrompt = `You are a precision strength coach reviewing a session the user just completed. Use the actual numbers provided. Respond in exactly this format:
@@ -66,7 +94,9 @@ serve(async (req) => {
       mode = feature;
       const { nvidiaKey: _k, ...rest } = body as Record<string, unknown>;
       coachingData = rest;
-      systemPrompt = feature === "workout_coach" ? workoutPrompt : workoutFeedbackPrompt;
+      systemPrompt = feature === "workout_coach"
+        ? buildWorkoutPrompt(coachingData as Record<string, unknown>)
+        : workoutFeedbackPrompt;
       userPrefix = feature === "workout_coach"
         ? "Here is my complete training history and today's check-in"
         : "Here is the session I just completed";

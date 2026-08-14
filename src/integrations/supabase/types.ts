@@ -228,6 +228,7 @@ export type Database = {
           dietary_preference: string | null
           display_name: string | null
           email: string | null
+          equipment: Json
           fat_target: number | null
           goal: string | null
           height_cm: number | null
@@ -253,6 +254,7 @@ export type Database = {
           dietary_preference?: string | null
           display_name?: string | null
           email?: string | null
+          equipment?: Json
           fat_target?: number | null
           goal?: string | null
           height_cm?: number | null
@@ -278,6 +280,7 @@ export type Database = {
           dietary_preference?: string | null
           display_name?: string | null
           email?: string | null
+          equipment?: Json
           fat_target?: number | null
           goal?: string | null
           height_cm?: number | null

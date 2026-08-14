@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { MUSCLE_LABEL, todayISO, type MuscleGroup } from '@/lib/macros';
+import { parseEquipment, equipmentPayload, isEquipmentEmpty } from '@/lib/equipment';
 
 const BODY_FEEL = ['Fresh and ready', 'Good, slight fatigue', 'Tired but manageable', 'Very fatigued'];
 const FOCUS = ['Heavy compound', 'Mix compound and isolation', 'Pump and volume', 'Quick session'];
@@ -140,6 +141,8 @@ export default function AIWorkoutCoach() {
   const [feedback, setFeedback] = useState<ReturnType<typeof parseFeedback> | null>(null);
 
   const nvidiaKey = (profile?.nvidia_api_key || '').trim();
+  const equipment = useMemo(() => parseEquipment((profile as any)?.equipment), [profile]);
+  const noEquipment = !!profile && isEquipmentEmpty(equipment);
 
   const target: MuscleStat | null = useMemo(() => {
     if (!analysis) return null;
@@ -160,6 +163,7 @@ export default function AIWorkoutCoach() {
     const relevant = analysis.exercises.filter(e => e.muscle === target.muscle);
     return {
       feature: 'workout_coach',
+      ...equipmentPayload(equipment),
       goal: profile?.goal ?? 'maintain',
       bodyweight_kg: profile?.weight_kg ?? null,
       target_muscle: MUSCLE_LABEL[target.muscle],
@@ -310,6 +314,18 @@ export default function AIWorkoutCoach() {
         <AlertCircle className="h-8 w-8 mx-auto mb-3 text-muted-foreground" />
         <p className="text-sm text-muted-foreground mb-3">Add your NVIDIA API key to unlock the AI Workout Coach.</p>
         <Link to="/settings"><Button variant="secondary">Open Settings</Button></Link>
+      </div>
+    );
+  }
+
+  if (noEquipment) {
+    return (
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-card text-center">
+        <Dumbbell className="h-8 w-8 mx-auto mb-3 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground mb-3">
+          Add your equipment in Settings first so the AI can give accurate weight suggestions
+        </p>
+        <Link to="/settings"><Button>Go to Settings</Button></Link>
       </div>
     );
   }
