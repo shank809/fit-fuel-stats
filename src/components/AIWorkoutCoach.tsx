@@ -141,6 +141,8 @@ export default function AIWorkoutCoach() {
   const [feedback, setFeedback] = useState<ReturnType<typeof parseFeedback> | null>(null);
 
   const nvidiaKey = (profile?.nvidia_api_key || '').trim();
+  const equipment = useMemo(() => parseEquipment((profile as any)?.equipment), [profile]);
+  const noEquipment = !!profile && isEquipmentEmpty(equipment);
 
   const target: MuscleStat | null = useMemo(() => {
     if (!analysis) return null;
@@ -161,6 +163,7 @@ export default function AIWorkoutCoach() {
     const relevant = analysis.exercises.filter(e => e.muscle === target.muscle);
     return {
       feature: 'workout_coach',
+      ...equipmentPayload(equipment),
       goal: profile?.goal ?? 'maintain',
       bodyweight_kg: profile?.weight_kg ?? null,
       target_muscle: MUSCLE_LABEL[target.muscle],
