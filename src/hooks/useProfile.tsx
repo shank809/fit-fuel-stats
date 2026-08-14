@@ -25,6 +25,7 @@ export interface Profile {
   auto_targets: boolean | null;
   nvidia_api_key?: string | null;
   dietary_preference?: 'omnivore' | 'vegetarian' | 'vegan' | 'pescatarian' | null;
+  equipment?: unknown;
 }
 
 export function useProfile() {

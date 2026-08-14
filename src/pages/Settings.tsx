@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ACTIVITY_LABEL, computeTargets, todayISO } from '@/lib/macros';
 import { toast } from 'sonner';
 import { LogOut, Loader as Loader2, Scale, Cpu, Eye, EyeOff } from 'lucide-react';
+import EquipmentSection from '@/components/EquipmentSection';
+import { parseEquipment, EMPTY_EQUIPMENT, type Equipment } from '@/lib/equipment';
 
 export default function Settings() {
   const { signOut, user } = useAuth();
@@ -20,8 +22,14 @@ export default function Settings() {
   const [form, setForm] = useState<any>({});
   const [bw, setBw] = useState<string>('');
   const [showApiKey, setShowApiKey] = useState(false);
+  const [equipment, setEquipment] = useState<Equipment>(EMPTY_EQUIPMENT);
 
-  useEffect(() => { if (profile) setForm(profile); }, [profile]);
+  useEffect(() => {
+    if (profile) {
+      setForm(profile);
+      setEquipment(parseEquipment((profile as any).equipment));
+    }
+  }, [profile]);
 
   const { data: lastBw } = useQuery({
     queryKey: ['bw_last', user?.id],
@@ -54,6 +62,7 @@ export default function Settings() {
         rest_fat_target: form.rest_fat_target ? Number(form.rest_fat_target) : null,
         nvidia_api_key: form.nvidia_api_key || null,
         dietary_preference: form.dietary_preference || 'omnivore',
+        equipment: equipment as any,
       };
       const { error } = await supabase.from('profiles').update(payload).eq('id', user!.id);
       if (error) throw error;
