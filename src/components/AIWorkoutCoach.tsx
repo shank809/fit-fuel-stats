@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { MUSCLE_LABEL, todayISO, type MuscleGroup } from '@/lib/macros';
+import { parseEquipment, equipmentPayload, isEquipmentEmpty } from '@/lib/equipment';
 
 const BODY_FEEL = ['Fresh and ready', 'Good, slight fatigue', 'Tired but manageable', 'Very fatigued'];
 const FOCUS = ['Heavy compound', 'Mix compound and isolation', 'Pump and volume', 'Quick session'];

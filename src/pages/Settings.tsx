@@ -209,6 +209,8 @@ export default function Settings() {
         )}
       </section>
 
+      <EquipmentSection value={equipment} onChange={setEquipment} />
+
       {/* NVIDIA API Key Section */}
       <section className="bg-card border border-border rounded-2xl p-5 shadow-card mt-4">
         <h2 className="font-semibold flex items-center gap-2 mb-2"><Cpu className="h-4 w-4" /> AI Coaching</h2>
