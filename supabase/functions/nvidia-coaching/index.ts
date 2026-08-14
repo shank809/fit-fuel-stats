@@ -94,7 +94,9 @@ serve(async (req) => {
       mode = feature;
       const { nvidiaKey: _k, ...rest } = body as Record<string, unknown>;
       coachingData = rest;
-      systemPrompt = feature === "workout_coach" ? workoutPrompt : workoutFeedbackPrompt;
+      systemPrompt = feature === "workout_coach"
+        ? buildWorkoutPrompt(coachingData as Record<string, unknown>)
+        : workoutFeedbackPrompt;
       userPrefix = feature === "workout_coach"
         ? "Here is my complete training history and today's check-in"
         : "Here is the session I just completed";
