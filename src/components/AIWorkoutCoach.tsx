@@ -318,6 +318,18 @@ export default function AIWorkoutCoach() {
     );
   }
 
+  if (noEquipment) {
+    return (
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-card text-center">
+        <Dumbbell className="h-8 w-8 mx-auto mb-3 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground mb-3">
+          Add your equipment in Settings first so the AI can give accurate weight suggestions
+        </p>
+        <Link to="/settings"><Button>Go to Settings</Button></Link>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {phase === 'setup' && (
