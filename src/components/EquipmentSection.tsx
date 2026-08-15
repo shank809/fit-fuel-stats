@@ -87,12 +87,35 @@ export default function EquipmentSection({
                 onChange={e => set({ bar_weight_kg: e.target.value === '' ? null : Number(e.target.value) })}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Available plates (pairs)</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {PLATE_OPTIONS.map(p => (
-                  <Chip key={p} active={value.plates.includes(p)} onClick={() => toggleNum('plates', p)}>{p}kg</Chip>
-                ))}
+            <div className="space-y-2">
+              <Label className="text-xs">Available plates & quantity (pairs)</Label>
+              <div className="space-y-1.5">
+                {PLATE_OPTIONS.map(p => {
+                  const active = value.plates.includes(p);
+                  const pairs = platePairs(value, p) || 1;
+                  return (
+                    <div key={p} className="flex items-center gap-2">
+                      <div className="w-20">
+                        <Chip active={active} onClick={() => toggleNum('plates', p)}>{p}kg</Chip>
+                      </div>
+                      {active && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            className="h-8 w-8 rounded-full bg-secondary text-sm"
+                            onClick={() => setPairs(p, Math.max(1, pairs - 1))}
+                          >−</button>
+                          <span className="text-sm tabular-nums w-16 text-center">{pairs} pair{pairs > 1 ? 's' : ''}</span>
+                          <button
+                            type="button"
+                            className="h-8 w-8 rounded-full bg-secondary text-sm"
+                            onClick={() => setPairs(p, pairs + 1)}
+                          >+</button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <div className="p-3 rounded-xl bg-secondary text-sm">
