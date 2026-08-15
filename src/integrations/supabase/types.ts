@@ -77,6 +77,45 @@ export type Database = {
         }
         Relationships: []
       }
+      exercises: {
+        Row: {
+          body_part: string | null
+          created_at: string
+          equipment: string | null
+          id: string
+          instructions_en: string | null
+          is_custom: boolean
+          name: string
+          secondary_muscles: string[]
+          target_muscle: string | null
+          user_id: string | null
+        }
+        Insert: {
+          body_part?: string | null
+          created_at?: string
+          equipment?: string | null
+          id: string
+          instructions_en?: string | null
+          is_custom?: boolean
+          name: string
+          secondary_muscles?: string[]
+          target_muscle?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          body_part?: string | null
+          created_at?: string
+          equipment?: string | null
+          id?: string
+          instructions_en?: string | null
+          is_custom?: boolean
+          name?: string
+          secondary_muscles?: string[]
+          target_muscle?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       food_log: {
         Row: {
           calories: number
