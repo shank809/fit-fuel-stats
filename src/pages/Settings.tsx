@@ -13,6 +13,7 @@ import { ACTIVITY_LABEL, computeTargets, todayISO } from '@/lib/macros';
 import { toast } from 'sonner';
 import { LogOut, Loader as Loader2, Scale, Cpu, Eye, EyeOff } from 'lucide-react';
 import EquipmentSection from '@/components/EquipmentSection';
+import { useHasNvidiaKey, useSaveNvidiaKey } from '@/hooks/useNvidiaKey';
 import { parseEquipment, EMPTY_EQUIPMENT, type Equipment } from '@/lib/equipment';
 
 export default function Settings() {
@@ -22,6 +23,9 @@ export default function Settings() {
   const [form, setForm] = useState<any>({});
   const [bw, setBw] = useState<string>('');
   const [showApiKey, setShowApiKey] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const { data: hasKey } = useHasNvidiaKey();
+  const saveKey = useSaveNvidiaKey();
   const [equipment, setEquipment] = useState<Equipment>(EMPTY_EQUIPMENT);
 
   useEffect(() => {
@@ -60,7 +64,6 @@ export default function Settings() {
         rest_protein_target: form.rest_protein_target ? Number(form.rest_protein_target) : null,
         rest_carbs_target: form.rest_carbs_target ? Number(form.rest_carbs_target) : null,
         rest_fat_target: form.rest_fat_target ? Number(form.rest_fat_target) : null,
-        nvidia_api_key: form.nvidia_api_key || null,
         dietary_preference: form.dietary_preference || 'omnivore',
         equipment: equipment as any,
       };
@@ -220,9 +223,9 @@ export default function Settings() {
         <div className="relative">
           <Input
             type={showApiKey ? 'text' : 'password'}
-            placeholder="nvapi-..."
-            value={form.nvidia_api_key ?? ''}
-            onChange={e => setForm({...form, nvidia_api_key: e.target.value})}
+            placeholder={hasKey ? 'Key saved — enter a new key to replace it' : 'nvapi-...'}
+            value={apiKeyInput}
+            onChange={e => setApiKeyInput(e.target.value)}
             className="pr-10"
           />
           <button
@@ -233,7 +236,35 @@ export default function Settings() {
             {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
+        <div className="flex gap-2 mt-3">
+          <Button
+            size="sm"
+            disabled={saveKey.isPending || !apiKeyInput.trim()}
+            onClick={() => saveKey.mutate(apiKeyInput.trim(), {
+              onSuccess: () => { setApiKeyInput(''); toast.success('API key saved'); },
+              onError: (e: any) => toast.error(e.message),
+            })}
+          >
+            {hasKey ? 'Replace key' : 'Save key'}
+          </Button>
+          {hasKey && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={saveKey.isPending}
+              onClick={() => saveKey.mutate('', {
+                onSuccess: () => { setApiKeyInput(''); toast.success('API key removed'); },
+                onError: (e: any) => toast.error(e.message),
+              })}
+            >
+              Remove
+            </Button>
+          )}
+        </div>
         <p className="text-[10px] text-muted-foreground mt-2">
+          Your key is stored write-only — it can never be read back by the app.
+        </p>
+        <p className="text-[10px] text-muted-foreground mt-1">
           Get your key from <a href="https://build.nvidia.com" target="_blank" rel="noopener noreferrer" className="underline">build.nvidia.com</a>
         </p>
       </section>
