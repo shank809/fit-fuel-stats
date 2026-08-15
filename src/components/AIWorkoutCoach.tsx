@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useHasNvidiaKey } from '@/hooks/useNvidiaKey';
 import { useProfile } from '@/hooks/useProfile';
 import { useRecoveryScore } from '@/hooks/useRecovery';
 import { useWorkoutAnalysis, COACH_MUSCLES, type MuscleStat } from '@/hooks/useWorkoutAnalysis';
@@ -140,7 +141,8 @@ export default function AIWorkoutCoach() {
   const [sessionSets, setSessionSets] = useState<SessionSet[]>([]);
   const [feedback, setFeedback] = useState<ReturnType<typeof parseFeedback> | null>(null);
 
-  const nvidiaKey = (profile?.nvidia_api_key || '').trim();
+  const { data: hasKey } = useHasNvidiaKey();
+  const nvidiaKey = hasKey ? 'stored' : '';
   const equipment = useMemo(() => parseEquipment((profile as any)?.equipment), [profile]);
   const noEquipment = !!profile && isEquipmentEmpty(equipment);
 
@@ -205,7 +207,7 @@ export default function AIWorkoutCoach() {
       const payload = buildPayload();
       if (!payload) throw new Error('Not enough workout data yet — log a session first');
       const { data, error } = await supabase.functions.invoke('nvidia-coaching', {
-        body: { nvidiaKey, ...payload },
+        body: { ...payload },
       });
       if (error) throw new Error(error.message || 'Coach request failed');
       if (data?.error) throw new Error(data.error);
@@ -276,7 +278,6 @@ export default function AIWorkoutCoach() {
 
       const { data: fb } = await supabase.functions.invoke('nvidia-coaching', {
         body: {
-          nvidiaKey,
           feature: 'workout_feedback',
           target_muscle: MUSCLE_LABEL[target.muscle],
           goal: profile?.goal ?? 'maintain',

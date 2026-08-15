@@ -4,6 +4,7 @@ import { Sparkles, Loader as Loader2, CircleAlert as AlertCircle, RefreshCw } fr
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
+import { useHasNvidiaKey } from '@/hooks/useNvidiaKey';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -32,7 +33,8 @@ export function AICoaching({ foods, workouts, steps, targets, tags, recoveryScor
   const [cachedResponse, setCachedResponse] = useState<CoachingResponse | null>(null);
   const [cacheTime, setCacheTime] = useState<number | null>(null);
 
-  const nvidiaKey = profile?.nvidia_api_key;
+  const { data: hasKey } = useHasNvidiaKey();
+  const nvidiaKey = hasKey ? 'stored' : '';
 
   // Check cache validity (30 minutes)
   const isCacheValid = useMemo(() => {
@@ -86,7 +88,7 @@ export function AICoaching({ foods, workouts, steps, targets, tags, recoveryScor
       }
 
       const request = supabase.functions.invoke('nvidia-coaching', {
-        body: { nvidiaKey: key, coachingData, mode: 'daily' },
+        body: { coachingData, mode: 'daily' },
       });
       const timeout = new Promise<never>((_, reject) => {
         window.setTimeout(() => reject(new Error('Coaching took too long — please try again')), 55_000);

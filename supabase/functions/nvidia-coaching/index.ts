@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -82,8 +83,32 @@ serve(async (req) => {
   }
 
   try {
+    // Authenticate the caller — the API key is never accepted from the client.
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (!authHeader.startsWith("Bearer ")) {
+      return json({ error: "Please sign in to use AI coaching" });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: userData, error: userErr } = await userClient.auth.getUser();
+    const userId = userData?.user?.id;
+    if (userErr || !userId) {
+      return json({ error: "Please sign in to use AI coaching" });
+    }
+
+    // Read the caller's own key with the service role — clients cannot read it.
+    const adminClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: keyRow } = await adminClient
+      .from("user_api_keys")
+      .select("nvidia_api_key")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const rawKey = (keyRow?.nvidia_api_key ?? "").trim();
+
     const body = await req.json().catch(() => ({}));
-    const rawKey = typeof body?.nvidiaKey === "string" ? body.nvidiaKey.trim() : "";
     const feature = typeof body?.feature === "string" ? body.feature : "";
     const isWorkout = feature === "workout_coach" || feature === "workout_feedback";
 
