@@ -233,7 +233,6 @@ export type Database = {
           goal: string | null
           height_cm: number | null
           id: string
-          nvidia_api_key: string | null
           protein_target: number | null
           rest_calorie_target: number | null
           rest_carbs_target: number | null
@@ -259,7 +258,6 @@ export type Database = {
           goal?: string | null
           height_cm?: number | null
           id: string
-          nvidia_api_key?: string | null
           protein_target?: number | null
           rest_calorie_target?: number | null
           rest_carbs_target?: number | null
@@ -285,7 +283,6 @@ export type Database = {
           goal?: string | null
           height_cm?: number | null
           id?: string
-          nvidia_api_key?: string | null
           protein_target?: number | null
           rest_calorie_target?: number | null
           rest_carbs_target?: number | null
@@ -372,6 +369,27 @@ export type Database = {
           id?: string
           log_date?: string
           steps?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_api_keys: {
+        Row: {
+          created_at: string
+          nvidia_api_key: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          nvidia_api_key?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          nvidia_api_key?: string | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -524,7 +542,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_nvidia_api_key: { Args: never; Returns: boolean }
+      set_nvidia_api_key: { Args: { _key: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
