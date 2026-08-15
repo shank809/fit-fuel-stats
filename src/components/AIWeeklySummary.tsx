@@ -4,6 +4,7 @@ import { Sparkles, Loader as Loader2, CircleAlert as AlertCircle, RefreshCw } fr
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
+import { useHasNvidiaKey } from '@/hooks/useNvidiaKey';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -32,7 +33,8 @@ export function AIWeeklySummary({ weekStart, weekEnd, weeklyData }: WeeklySummar
   const [cachedResponse, setCachedResponse] = useState<WeeklySummaryResponse | null>(null);
   const [cacheTime, setCacheTime] = useState<number | null>(null);
 
-  const nvidiaKey = profile?.nvidia_api_key;
+  const { data: hasKey } = useHasNvidiaKey();
+  const nvidiaKey = hasKey ? 'stored' : '';
 
   // Check cache validity (2 hours for weekly)
   const isCacheValid = useMemo(() => {
@@ -49,8 +51,7 @@ export function AIWeeklySummary({ weekStart, weekEnd, weeklyData }: WeeklySummar
 
       const { data, error } = await supabase.functions.invoke('nvidia-coaching', {
         body: {
-          nvidiaKey: key,
-          mode: 'weekly',
+                    mode: 'weekly',
           coachingData: { weekStart, weekEnd, ...weeklyData },
         },
       });
