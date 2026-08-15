@@ -4,7 +4,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import {
-  DUMBBELL_OPTIONS, PLATE_OPTIONS, maxBarLoad, type Equipment, type BenchType,
+  DUMBBELL_OPTIONS, PLATE_OPTIONS, maxBarLoad, platePairs, type Equipment, type BenchType,
 } from '@/lib/equipment';
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -28,8 +28,18 @@ export default function EquipmentSection({
   const set = (patch: Partial<Equipment>) => onChange({ ...value, ...patch });
   const toggleNum = (key: 'dumbbells' | 'plates', n: number) => {
     const list = value[key].includes(n) ? value[key].filter(x => x !== n) : [...value[key], n].sort((a, b) => a - b);
+    if (key === 'plates') {
+      const counts = { ...value.plate_counts };
+      if (list.includes(n)) counts[String(n)] = counts[String(n)] ?? 1;
+      else delete counts[String(n)];
+      set({ plates: list, plate_counts: counts });
+      return;
+    }
     set({ [key]: list } as Partial<Equipment>);
   };
+
+  const setPairs = (size: number, pairs: number) =>
+    set({ plate_counts: { ...value.plate_counts, [String(size)]: pairs } });
 
   const custom = value.dumbbells.filter(n => !DUMBBELL_OPTIONS.includes(n));
 
@@ -87,12 +97,35 @@ export default function EquipmentSection({
                 onChange={e => set({ bar_weight_kg: e.target.value === '' ? null : Number(e.target.value) })}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Available plates (pairs)</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {PLATE_OPTIONS.map(p => (
-                  <Chip key={p} active={value.plates.includes(p)} onClick={() => toggleNum('plates', p)}>{p}kg</Chip>
-                ))}
+            <div className="space-y-2">
+              <Label className="text-xs">Available plates & quantity (pairs)</Label>
+              <div className="space-y-1.5">
+                {PLATE_OPTIONS.map(p => {
+                  const active = value.plates.includes(p);
+                  const pairs = platePairs(value, p) || 1;
+                  return (
+                    <div key={p} className="flex items-center gap-2">
+                      <div className="w-20">
+                        <Chip active={active} onClick={() => toggleNum('plates', p)}>{p}kg</Chip>
+                      </div>
+                      {active && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            className="h-8 w-8 rounded-full bg-secondary text-sm"
+                            onClick={() => setPairs(p, Math.max(1, pairs - 1))}
+                          >−</button>
+                          <span className="text-sm tabular-nums w-16 text-center">{pairs} pair{pairs > 1 ? 's' : ''}</span>
+                          <button
+                            type="button"
+                            className="h-8 w-8 rounded-full bg-secondary text-sm"
+                            onClick={() => setPairs(p, pairs + 1)}
+                          >+</button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <div className="p-3 rounded-xl bg-secondary text-sm">
