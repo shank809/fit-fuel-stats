@@ -20,6 +20,10 @@ NEXT WEEK TARGETS (3 bullet points): specific measurable targets for next week b
 function buildWorkoutPrompt(d: Record<string, unknown>) {
   const dumbbells = Array.isArray(d.available_dumbbells) ? d.available_dumbbells as number[] : [];
   const plates = Array.isArray(d.available_plates) ? d.available_plates as number[] : [];
+  const inv = Array.isArray(d.plate_inventory_pairs)
+    ? (d.plate_inventory_pairs as Array<{ size_kg: number; pairs: number }>)
+        .map(p => `${p.pairs}x pair of ${p.size_kg}kg`).join(", ")
+    : "";
   const maxBar = Number(d.max_ez_bar_load_kg) || 0;
   const dbList = dumbbells.length ? dumbbells.join(", ") + " kg" : "none";
 
@@ -27,7 +31,7 @@ function buildWorkoutPrompt(d: Record<string, unknown>) {
 
 EQUIPMENT RULES — CRITICAL:
 The user only has these dumbbells: ${dbList}
-${d.has_ez_bar ? `The user's EZ bar / barbell max load is: ${maxBar}kg (bar ${d.bar_weight_kg}kg, plate pairs available: ${plates.join(", ") || "none"}kg).` : "The user has NO EZ bar or barbell — do not prescribe any barbell exercise."}
+${d.has_ez_bar ? `The user's EZ bar / barbell max load is: ${maxBar}kg (bar ${d.bar_weight_kg}kg, plates owned: ${inv || (plates.join(", ") + "kg") || "none"}).` : "The user has NO EZ bar or barbell — do not prescribe any barbell exercise."}
 ${d.has_bench ? `Bench available: ${d.bench_type}.` : "No bench — do not prescribe bench-based exercises."}
 ${d.has_pullup_bar ? "Pull up bar available." : "No pull up bar — do not prescribe pull ups or chin ups."}
 ${d.other_equipment ? `Other equipment: ${d.other_equipment}.` : ""}
