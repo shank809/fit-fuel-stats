@@ -13,6 +13,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { todayISO, resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup } from '@/lib/macros';
 import { useExerciseTags, useTagExercise } from '@/hooks/useExerciseTags';
+import ExerciseAutocomplete from '@/components/ExerciseAutocomplete';
+import { MUSCLE_TAG_CLASS } from '@/lib/exerciseDb';
 import { useDate } from '@/contexts/DateContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
