@@ -200,13 +200,27 @@ export default function NewWorkout() {
         {exs.map((ex, ei) => (
           <div key={ei} className="bg-card border border-border rounded-2xl p-4 shadow-card space-y-2">
             <div className="flex items-center gap-2">
-              <Input placeholder="Exercise name" value={ex.exercise} onChange={e => {
-                const c = [...exs]; c[ei].exercise = e.target.value; setExs(c);
-              }} className="font-medium" />
+              <ExerciseAutocomplete
+                value={ex.exercise}
+                className="font-medium"
+                onChange={(name) => { const c = [...exs]; c[ei].exercise = name; setExs(c); }}
+                onPick={(name, group) => {
+                  const c = [...exs]; c[ei].exercise = name; setExs(c);
+                  tagMutation.mutate({ name, group });
+                }}
+              />
               <button onClick={() => setExs(exs.filter((_, i) => i !== ei))} className="p-2 text-muted-foreground hover:text-danger" aria-label="Remove">
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
+            {(() => {
+              const g = ex.exercise.trim() ? resolveMuscleGroup(ex.exercise, tags) : null;
+              return g ? (
+                <span className={`inline-block text-[10px] px-1.5 py-0.5 rounded-md font-medium ${MUSCLE_TAG_CLASS[g]}`}>
+                  {MUSCLE_LABEL[g]}
+                </span>
+              ) : null;
+            })()}
             {ex.exercise.trim() && resolveMuscleGroup(ex.exercise, tags) === null && (
               <div className="flex items-center gap-2 p-2 rounded-lg bg-secondary text-xs">
                 <Tag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
