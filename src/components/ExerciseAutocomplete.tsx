@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Star, Plus, Loader as Loader2 } from 'lucide-react';
+import { History, Plus, Loader as Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -9,10 +9,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { parseEquipment } from '@/lib/equipment';
-import { MUSCLE_LABEL, type MuscleGroup } from '@/lib/macros';
+import type { MuscleGroup } from '@/lib/macros';
 import {
-  allowedEquipment, bodyPartLabel, toMuscleGroup, MUSCLE_TAG_CLASS,
-  EQUIPMENT_CHOICES, type ExerciseRow,
+  allowedEquipment, equipmentLabel, muscleLabel, muscleTagClass, rowMuscleGroup,
+  EQUIPMENT_CHOICES, PRIMARY_MUSCLE_CHOICES, MUSCLE_ALIASES, type ExerciseRow,
 } from '@/lib/exerciseDb';
 import { toast } from 'sonner';
 
@@ -20,10 +20,13 @@ interface Props {
   value: string;
   onChange: (name: string) => void;
   /** Called when an exercise is picked from the library / created as custom. */
-  onPick: (name: string, group: MuscleGroup) => void;
+  onPick: (name: string, group: MuscleGroup, row?: ExerciseRow) => void;
   className?: string;
   placeholder?: string;
 }
+
+const SELECT_COLS =
+  'id,name,keywords,primary_muscles,secondary_muscles,body_part,equipment,mechanic,force,difficulty,instructions,is_custom';
 
 export default function ExerciseAutocomplete({ value, onChange, onPick, className, placeholder }: Props) {
   const { user } = useAuth();
@@ -31,8 +34,10 @@ export default function ExerciseAutocomplete({ value, onChange, onPick, classNam
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState(value);
   const [customOpen, setCustomOpen] = useState(false);
+  const [customName, setCustomName] = useState('');
   const [customEquip, setCustomEquip] = useState<string>('body weight');
-  const [customGroup, setCustomGroup] = useState<MuscleGroup>('general');
+  const [customMuscle, setCustomMuscle] = useState<string>('chest');
+  const [customMechanic, setCustomMechanic] = useState<'compound' | 'isolation'>('compound');
   const [saving, setSaving] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -72,34 +77,53 @@ export default function ExerciseAutocomplete({ value, onChange, onPick, classNam
     enabled: term.length >= 2,
     staleTime: 60 * 1000,
     queryFn: async (): Promise<ExerciseRow[]> => {
-      const escaped = term.replace(/[%_,]/g, ' ');
-      let query = supabase
-        .from('exercises')
-        .select('id,name,body_part,equipment,target_muscle,secondary_muscles,instructions_en,is_custom')
-        .ilike('name', `%${escaped}%`)
-        .limit(40);
+      const raw = term.toLowerCase();
+      const cleaned = raw.replace(/[%_,()]/g, ' ').trim();
+      const alias = MUSCLE_ALIASES[cleaned] ?? cleaned;
+
+      const ors = [
+        `name.ilike.%${cleaned}%`,
+        `body_part.ilike.%${cleaned}%`,
+        `keywords.cs.{"${cleaned}"}`,
+        `primary_muscles.cs.{"${alias}"}`,
+        `primary_muscles.cs.{"${cleaned}"}`,
+      ];
+
+      let query = supabase.from('exercises').select(SELECT_COLS).or(ors.join(',')).limit(80);
       if (allow) {
         query = query.or(`equipment.in.(${allow.map(e => `"${e}"`).join(',')}),is_custom.eq.true`);
       }
       const { data, error } = await query;
       if (error) throw error;
-      return (data ?? []) as ExerciseRow[];
+      let rows = (data ?? []) as unknown as ExerciseRow[];
+
+      // Keyword substring matches (PostgREST can only do exact array containment)
+      if (rows.length < 8 && cleaned.length >= 3) {
+        let q2 = supabase.from('exercises').select(SELECT_COLS).limit(400);
+        if (allow) q2 = q2.or(`equipment.in.(${allow.map(e => `"${e}"`).join(',')}),is_custom.eq.true`);
+        const { data: extra } = await q2.overlaps('keywords', [cleaned, alias]);
+        const seen = new Set(rows.map(r => r.id));
+        rows = rows.concat(((extra ?? []) as unknown as ExerciseRow[]).filter(r => !seen.has(r.id)));
+      }
+      return rows;
     },
   });
 
   const ranked = useMemo(() => {
     const t = term.toLowerCase();
     return [...results]
-      .sort((a, b) => score(b) - score(a))
+      .sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name))
       .slice(0, 8);
     function score(r: ExerciseRow) {
       let s = 0;
       const n = r.name.toLowerCase();
-      if (logged.has(n)) s += 100;
-      if (n.startsWith(t)) s += 40;
-      else if (n.includes(` ${t}`)) s += 20;
-      if (r.is_custom) s += 10;
-      s -= Math.min(n.length, 40) / 40;
+      if (logged.has(n)) s += 200;
+      if (n === t) s += 120;
+      else if (n.startsWith(t)) s += 60;
+      else if (n.includes(t)) s += 40;
+      else if ((r.keywords ?? []).some(k => k.toLowerCase().includes(t))) s += 25;
+      else if ((r.primary_muscles ?? []).some(m => m.toLowerCase().includes(t))) s += 10;
+      if (r.is_custom) s += 15;
       return s;
     }
   }, [results, logged, term]);
@@ -108,34 +132,42 @@ export default function ExerciseAutocomplete({ value, onChange, onPick, classNam
   const showDropdown = open && term.length >= 2;
 
   function pick(r: ExerciseRow) {
-    const group = r.is_custom
-      ? (toMuscleGroup(r.body_part, r.target_muscle))
-      : toMuscleGroup(r.body_part, r.target_muscle);
     onChange(r.name);
-    onPick(r.name, group);
+    onPick(r.name, rowMuscleGroup(r), r);
     setOpen(false);
   }
 
+  function openCustom() {
+    setCustomName(term.trim());
+    setCustomOpen(true);
+  }
+
   async function saveCustom() {
-    const name = term.trim();
+    const name = customName.trim().toLowerCase();
     if (!name || !user) return;
     setSaving(true);
-    const { error } = await supabase.from('exercises').insert({
+    const row = {
       id: `custom-${crypto.randomUUID()}`,
       name,
-      body_part: MUSCLE_LABEL[customGroup],
+      keywords: name.split(/\s+/).filter(w => w.length > 2),
+      primary_muscles: [customMuscle],
+      secondary_muscles: [] as string[],
+      body_part: null as string | null,
       equipment: customEquip,
-      target_muscle: MUSCLE_LABEL[customGroup],
-      secondary_muscles: [],
+      mechanic: customMechanic,
+      force: null as string | null,
+      difficulty: null as string | null,
+      instructions: null as string | null,
       is_custom: true,
       user_id: user.id,
-    });
+    };
+    const { error } = await supabase.from('exercises').insert(row);
     setSaving(false);
     if (error) { toast.error(error.message); return; }
     toast.success('Custom exercise added');
     setCustomOpen(false);
     onChange(name);
-    onPick(name, customGroup);
+    onPick(name, rowMuscleGroup(row), row as unknown as ExerciseRow);
     setOpen(false);
   }
 
@@ -157,10 +189,10 @@ export default function ExerciseAutocomplete({ value, onChange, onPick, classNam
               <Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching…
             </div>
           )}
-          <ul className="max-h-72 overflow-y-auto divide-y divide-border">
+          <ul className="max-h-80 overflow-y-auto divide-y divide-border">
             {ranked.map(r => {
-              const group = toMuscleGroup(r.body_part, r.target_muscle);
               const seen = logged.has(r.name.toLowerCase());
+              const secondary = (r.secondary_muscles ?? []).slice(0, 4);
               return (
                 <li key={r.id}>
                   <button
@@ -169,16 +201,30 @@ export default function ExerciseAutocomplete({ value, onChange, onPick, classNam
                     className="w-full text-left px-3 py-2.5 hover:bg-secondary transition-colors"
                   >
                     <div className="flex items-center gap-1.5">
-                      {seen && <Star className="h-3.5 w-3.5 text-warning fill-warning shrink-0" />}
+                      {seen && <History className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
                       <span className="font-medium text-sm capitalize truncate">{r.name}</span>
                     </div>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${MUSCLE_TAG_CLASS[group]}`}>
-                        {r.target_muscle ? r.target_muscle : bodyPartLabel(r.body_part)}
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                      {(r.primary_muscles ?? []).slice(0, 2).map(m => (
+                        <span key={m} className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium capitalize ${muscleTagClass(m)}`}>
+                          {muscleLabel(m)}
+                        </span>
+                      ))}
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-secondary text-muted-foreground">
+                        {equipmentLabel(r.equipment)}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">{r.equipment ?? '—'}</span>
+                      {r.mechanic && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-secondary text-muted-foreground capitalize">
+                          {r.mechanic}
+                        </span>
+                      )}
                       {r.is_custom && <span className="text-[10px] text-muted-foreground">· Custom</span>}
                     </div>
+                    {secondary.length > 0 && (
+                      <p className="text-[10px] text-muted-foreground mt-1 capitalize">
+                        Also works: {secondary.join(', ')}
+                      </p>
+                    )}
                   </button>
                 </li>
               );
@@ -187,10 +233,13 @@ export default function ExerciseAutocomplete({ value, onChange, onPick, classNam
           {!exactMatch && term.length >= 2 && !isFetching && (
             <button
               type="button"
-              onClick={() => setCustomOpen(true)}
-              className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-primary hover:bg-secondary border-t border-border"
+              onClick={openCustom}
+              className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-primary hover:bg-secondary border-t border-border text-left"
             >
-              <Plus className="h-3.5 w-3.5" /> Add “{term}” as custom exercise
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              {ranked.length === 0
+                ? `No match found — add “${term}” as custom exercise`
+                : `Add “${term}” as custom exercise`}
             </button>
           )}
         </div>
@@ -198,23 +247,39 @@ export default function ExerciseAutocomplete({ value, onChange, onPick, classNam
 
       <Dialog open={customOpen} onOpenChange={setCustomOpen}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle className="text-base">Add “{term}”</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="text-base">Add custom exercise</DialogTitle></DialogHeader>
           <div className="space-y-3">
+            <div>
+              <p className="text-xs text-muted-foreground mb-1">Name</p>
+              <Input value={customName} onChange={e => setCustomName(e.target.value)} />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground mb-1">Primary muscle</p>
+              <Select value={customMuscle} onValueChange={setCustomMuscle}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {PRIMARY_MUSCLE_CHOICES.map(m => (
+                    <SelectItem key={m} value={m} className="capitalize">{muscleLabel(m)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Equipment</p>
               <Select value={customEquip} onValueChange={setCustomEquip}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {EQUIPMENT_CHOICES.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+                  {EQUIPMENT_CHOICES.map(e => <SelectItem key={e} value={e}>{equipmentLabel(e)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground mb-1">Muscle group</p>
-              <Select value={customGroup} onValueChange={v => setCustomGroup(v as MuscleGroup)}>
+              <p className="text-xs text-muted-foreground mb-1">Mechanic</p>
+              <Select value={customMechanic} onValueChange={v => setCustomMechanic(v as 'compound' | 'isolation')}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {Object.entries(MUSCLE_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
+                  <SelectItem value="compound">Compound</SelectItem>
+                  <SelectItem value="isolation">Isolation</SelectItem>
                 </SelectContent>
               </Select>
             </div>

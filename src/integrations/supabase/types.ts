@@ -81,37 +81,49 @@ export type Database = {
         Row: {
           body_part: string | null
           created_at: string
+          difficulty: string | null
           equipment: string | null
+          force: string | null
           id: string
-          instructions_en: string | null
+          instructions: string | null
           is_custom: boolean
+          keywords: string[]
+          mechanic: string | null
           name: string
+          primary_muscles: string[]
           secondary_muscles: string[]
-          target_muscle: string | null
           user_id: string | null
         }
         Insert: {
           body_part?: string | null
           created_at?: string
+          difficulty?: string | null
           equipment?: string | null
+          force?: string | null
           id: string
-          instructions_en?: string | null
+          instructions?: string | null
           is_custom?: boolean
+          keywords?: string[]
+          mechanic?: string | null
           name: string
+          primary_muscles?: string[]
           secondary_muscles?: string[]
-          target_muscle?: string | null
           user_id?: string | null
         }
         Update: {
           body_part?: string | null
           created_at?: string
+          difficulty?: string | null
           equipment?: string | null
+          force?: string | null
           id?: string
-          instructions_en?: string | null
+          instructions?: string | null
           is_custom?: boolean
+          keywords?: string[]
+          mechanic?: string | null
           name?: string
+          primary_muscles?: string[]
           secondary_muscles?: string[]
-          target_muscle?: string | null
           user_id?: string | null
         }
         Relationships: []
