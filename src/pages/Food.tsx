@@ -6,7 +6,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogHeader } from '@/components/ui/dialog';
-import { Plus, Search, X, Loader as Loader2, Trash2, Sparkles, Bookmark, Copy, MoveVertical as MoreVertical, Pencil, BadgeCheck } from 'lucide-react';
+import { Plus, Search, X, Loader as Loader2, Trash2, Sparkles, Bookmark, Copy, MoveVertical as MoreVertical, Pencil, BadgeCheck, Star, ChevronDown, ChevronRight, Bookmark as BookmarkIcon } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
@@ -37,6 +37,7 @@ interface FoodItem {
   fat: number;
   source?: string;
   external_id?: string;
+  is_favourite?: boolean;
 }
 
 function loggedAtSort(a: { logged_at?: string }, b: { logged_at?: string }) {
@@ -575,9 +576,85 @@ function AddFoodDialog({ meal, date, sessionTime, onSessionTime }: { meal: Meal;
     queryKey: ['user_foods', user?.id],
     enabled: open && !!user,
     queryFn: async () => {
-      const { data } = await supabase.from('user_foods').select('*').eq('user_id', user!.id).order('times_used', { ascending: false }).limit(50);
+      const { data } = await supabase.from('user_foods').select('*').eq('user_id', user!.id).order('times_used', { ascending: false }).limit(300);
       return (data ?? []) as FoodItem[];
     },
+  });
+
+  const { data: presets = [] } = useQuery({
+    queryKey: ['meal_presets', user?.id],
+    enabled: open && !!user,
+    queryFn: async () => {
+      const { data } = await supabase.from('meal_presets').select('*').eq('user_id', user!.id).order('created_at', { ascending: false });
+      return data ?? [];
+    },
+  });
+  const [favOpen, setFavOpen] = useState(true);
+  const favNames = new Set(userFoods.filter(f => f.is_favourite).map(f => f.name.toLowerCase()));
+  const isFav = (name: string) => favNames.has(name.toLowerCase());
+
+  const toggleFav = useMutation({
+    mutationFn: async (f: FoodItem) => {
+      const next = !isFav(f.name);
+      const existing = userFoods.find(u => u.name.toLowerCase() === f.name.toLowerCase());
+      if (existing?.id) {
+        const { error } = await supabase.from('user_foods').update({ is_favourite: next }).eq('id', existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('user_foods').upsert({
+          user_id: user!.id, name: f.name, brand: f.brand ?? null, serving_label: f.serving_label,
+          calories: Math.round(f.calories), protein: f.protein, carbs: f.carbs, fat: f.fat,
+          is_favourite: next,
+        }, { onConflict: 'user_id,name' });
+        if (error) throw error;
+      }
+      return next;
+    },
+    onMutate: async (f: FoodItem) => {
+      const key = ['user_foods', user?.id];
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<FoodItem[]>(key);
+      const next = !isFav(f.name);
+      qc.setQueryData<FoodItem[]>(key, (old = []) => {
+        const hit = old.some(u => u.name.toLowerCase() === f.name.toLowerCase());
+        return hit
+          ? old.map(u => u.name.toLowerCase() === f.name.toLowerCase() ? { ...u, is_favourite: next } : u)
+          : [...old, { ...f, id: undefined, is_favourite: next }];
+      });
+      return { prev };
+    },
+    onError: (e: any, _f, ctx) => { if (ctx?.prev) qc.setQueryData(['user_foods', user?.id], ctx.prev); toast.error(e.message); },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['user_foods'] }),
+  });
+
+  const presetAsFood = (p: any): FoodItem => {
+    const items = (p.items ?? []) as any[];
+    const sum = (k: string) => items.reduce((a, it) => a + (Number(it[k]) || 0), 0);
+    return { name: p.name, serving_label: '1 meal', calories: sum('calories'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat') };
+  };
+
+  const applyPreset = useMutation({
+    mutationFn: async (preset: any) => {
+      const effectiveTime = sessionTime ?? nowHHmm();
+      const ts = composeLoggedAtIso(date, effectiveTime);
+      const rows = ((preset.items ?? []) as any[]).map(it => ({
+        user_id: user!.id, log_date: date, meal,
+        food_id: it.food_id ?? null, name: it.name,
+        servings: it.servings, calories: it.calories,
+        protein: it.protein, carbs: it.carbs, fat: it.fat, notes: it.notes ?? null,
+        logged_at: ts,
+      }));
+      const { error } = await supabase.from('food_log').insert(rows);
+      if (error) throw error;
+      return effectiveTime;
+    },
+    onSuccess: (effectiveTime) => {
+      qc.invalidateQueries({ queryKey: ['food_log'] });
+      if (!sessionTime) onSessionTime(effectiveTime);
+      toast.success(`Preset added to ${meal}`);
+      setOpen(false); setQ('');
+    },
+    onError: (e: any) => toast.error(e.message),
   });
 
   // Fetch foods the user has logged before (for green tick indicator)
@@ -746,42 +823,74 @@ function AddFoodDialog({ meal, date, sessionTime, onSessionTime }: { meal: Meal;
               <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search foods..." className="pl-9 h-11" autoFocus />
             </div>
             <div className="overflow-y-auto px-2 pb-4 space-y-1 flex-1">
-              {/* User's personal library - shown first with green tick */}
-              {userFoods.length > 0 && !debouncedQ && (
-                <>
-                  <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Your Library</div>
-                  {userFoods.slice(0, 10).map(f => (
-                    <FoodRow
-                      key={f.id}
-                      f={{ ...f, source: 'user_food' }}
-                      onPick={setPicked}
-                      logged={true}
-                      onDelete={() => deleteUserFood.mutate(f.id!)}
-                    />
-                  ))}
-                </>
-              )}
-
-              {/* User foods matching search */}
-              {userFoods.length > 0 && debouncedQ && userFoods.some(f => f.name.toLowerCase().includes(debouncedQ.toLowerCase())) && (
-                <>
-                  <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Your Library</div>
-                  {userFoods.filter(f => f.name.toLowerCase().includes(debouncedQ.toLowerCase())).slice(0, 5).map(f => (
-                    <FoodRow
-                      key={f.id}
-                      f={{ ...f, source: 'user_food' }}
-                      onPick={setPicked}
-                      logged={true}
-                      onDelete={() => deleteUserFood.mutate(f.id!)}
-                    />
-                  ))}
-                </>
-              )}
-
-              {seedResults.length > 0 && (
-                <div className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Library</div>
-              )}
-              {seedResults.map(f => <FoodRow key={f.id} f={f} onPick={setPicked} logged={!!(f.id && loggedSet?.has(f.id))} />)}
+              {(() => {
+                const ql = debouncedQ.trim().toLowerCase();
+                const match = (n: string) => !ql || n.toLowerCase().includes(ql);
+                const favs = userFoods.filter(f => f.is_favourite && match(f.name));
+                const presetList = (presets as any[]).filter(p => match(p.name));
+                const history = userFoods.filter(f => !f.is_favourite && f.id && match(f.name)).slice(0, ql ? 8 : 10);
+                const historyNames = new Set(userFoods.map(f => f.name.toLowerCase()));
+                const seedLogged = seedResults.filter(f => f.id && loggedSet?.has(f.id) && !historyNames.has(f.name.toLowerCase()) && !isFav(f.name));
+                const seedOther = seedResults.filter(f => !(f.id && loggedSet?.has(f.id)) && !isFav(f.name));
+                const Header = ({ children }: { children: React.ReactNode }) => (
+                  <div className="px-2 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{children}</div>
+                );
+                return (
+                  <>
+                    {favs.length > 0 && (
+                      <>
+                        <button onClick={() => setFavOpen(o => !o)} className="w-full flex items-center gap-1 px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          {favOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                          <Star className="h-3 w-3 fill-warning text-warning" /> Favourites ({favs.length})
+                        </button>
+                        {favOpen && favs.map(f => (
+                          <FoodRow key={'fav'+(f.id ?? f.name)} f={{ ...f, source: 'user_food' }} onPick={setPicked}
+                            fav onToggleFav={() => toggleFav.mutate(f)} />
+                        ))}
+                      </>
+                    )}
+                    {presetList.length > 0 && (
+                      <>
+                        <Header>Preset meals</Header>
+                        {presetList.map((p: any) => {
+                          const pf = presetAsFood(p);
+                          return (
+                            <div key={'preset'+p.id} className="flex items-center gap-1">
+                              <button onClick={() => applyPreset.mutate(p)} disabled={applyPreset.isPending}
+                                className="flex-1 min-w-0 text-left p-3 rounded-xl hover:bg-secondary transition flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                  <div className="font-medium truncate text-sm flex items-center gap-1.5">
+                                    <BookmarkIcon className="h-3.5 w-3.5 text-primary shrink-0" /><span className="truncate">{p.name}</span>
+                                  </div>
+                                  <div className="text-[11px] text-muted-foreground truncate">{(p.items ?? []).length} items · tap to add all</div>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <div className="text-sm font-semibold tabular-nums">{Math.round(pf.calories)}</div>
+                                  <div className="text-[10px] text-muted-foreground tabular-nums">P{Math.round(pf.protein)} C{Math.round(pf.carbs)} F{Math.round(pf.fat)}</div>
+                                </div>
+                              </button>
+                              <StarButton fav={isFav(p.name)} onClick={() => toggleFav.mutate(pf)} />
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
+                    {(history.length > 0 || seedLogged.length > 0) && <Header>Previously logged</Header>}
+                    {history.map(f => (
+                      <FoodRow key={f.id} f={{ ...f, source: 'user_food' }} onPick={setPicked} logged
+                        onDelete={() => deleteUserFood.mutate(f.id!)}
+                        fav={false} onToggleFav={() => toggleFav.mutate(f)} />
+                    ))}
+                    {seedLogged.map(f => (
+                      <FoodRow key={'sl'+f.id} f={f} onPick={setPicked} logged fav={false} onToggleFav={() => toggleFav.mutate(f)} />
+                    ))}
+                    {seedOther.length > 0 && <Header>Food database</Header>}
+                    {seedOther.map(f => (
+                      <FoodRow key={f.id} f={f} onPick={setPicked} fav={false} onToggleFav={() => toggleFav.mutate(f)} />
+                    ))}
+                  </>
+                );
+              })()}
               <CustomRow q={q} onPick={setPicked} />
               {q.trim().length > 1 && (
                 <button
@@ -798,7 +907,7 @@ function AddFoodDialog({ meal, date, sessionTime, onSessionTime }: { meal: Meal;
               {offResults.length > 0 && (
                 <div className="px-2 pt-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Open Food Facts - AU</div>
               )}
-              {offResults.map((f, i) => <FoodRow key={'off'+i} f={f} onPick={setPicked} />)}
+              {offResults.map((f, i) => <FoodRow key={'off'+i} f={f} onPick={setPicked} fav={isFav(f.name)} onToggleFav={() => toggleFav.mutate(f)} />)}
             </div>
           </>
         ) : (
@@ -846,10 +955,24 @@ function AddFoodDialog({ meal, date, sessionTime, onSessionTime }: { meal: Meal;
   );
 }
 
-function FoodRow({ f, onPick, logged, onDelete }: { f: FoodItem; onPick: (f: FoodItem) => void; logged?: boolean; onDelete?: () => void }) {
+function StarButton({ fav, onClick }: { fav: boolean; onClick: () => void }) {
   return (
-    <div className="relative group">
-      <button onClick={() => onPick(f)} className="w-full text-left p-3 rounded-xl hover:bg-secondary transition flex items-center justify-between gap-3">
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      className="p-2 rounded-lg hover:bg-secondary shrink-0"
+      aria-label={fav ? 'Remove from favourites' : 'Add to favourites'}
+      aria-pressed={fav}
+    >
+      <Star className={cn('h-4 w-4', fav ? 'fill-warning text-warning' : 'text-muted-foreground')} />
+    </button>
+  );
+}
+
+function FoodRow({ f, onPick, logged, onDelete, fav, onToggleFav }: { f: FoodItem; onPick: (f: FoodItem) => void; logged?: boolean; onDelete?: () => void; fav?: boolean; onToggleFav?: () => void }) {
+  return (
+    <div className="relative group flex items-center gap-1">
+      <button onClick={() => onPick(f)} className="flex-1 min-w-0 text-left p-3 rounded-xl hover:bg-secondary transition flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="font-medium truncate text-sm flex items-center gap-1.5">
             <span className="truncate">{f.name}</span>
@@ -864,10 +987,11 @@ function FoodRow({ f, onPick, logged, onDelete }: { f: FoodItem; onPick: (f: Foo
           <div className="text-[10px] text-muted-foreground tabular-nums">P{Math.round(f.protein)} C{Math.round(f.carbs)} F{Math.round(f.fat)}</div>
         </div>
       </button>
+      {onToggleFav && <StarButton fav={!!fav} onClick={onToggleFav} />}
       {onDelete && (
         <button
           onClick={(e) => { e.stopPropagation(); onDelete(); }}
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-secondary/80 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition"
+          className="absolute right-12 top-1/2 -translate-y-1/2 p-1.5 rounded-lg bg-secondary/80 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition"
           aria-label="Remove from library"
         >
           <Trash2 className="h-3.5 w-3.5" />
@@ -1035,6 +1159,8 @@ function ManualEntrySection({ date, entries, dailyProteinTarget, sessionTime, on
           {add.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Log entry
         </Button>
       </div>
+
+      <AddFoodDialog meal="manual" date={date} sessionTime={sessionTime} onSessionTime={onSessionTime} />
 
       {entries.length === 0 ? (
         <div className="text-center py-6 text-muted-foreground text-sm">No manual entries yet.</div>
