@@ -477,6 +477,7 @@ export type Database = {
           created_at: string | null
           fat: number | null
           id: string
+          is_favourite: boolean
           name: string
           protein: number | null
           serving_label: string | null
@@ -491,6 +492,7 @@ export type Database = {
           created_at?: string | null
           fat?: number | null
           id?: string
+          is_favourite?: boolean
           name: string
           protein?: number | null
           serving_label?: string | null
@@ -505,6 +507,7 @@ export type Database = {
           created_at?: string | null
           fat?: number | null
           id?: string
+          is_favourite?: boolean
           name?: string
           protein?: number | null
           serving_label?: string | null
