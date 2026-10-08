@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { todayISO, resolveMuscleGroup, MUSCLE_LABEL, type MuscleGroup } from '@/lib/macros';
 import { useExerciseTags, useTagExercise } from '@/hooks/useExerciseTags';
 import ExerciseAutocomplete from '@/components/ExerciseAutocomplete';
-import { MUSCLE_TAG_CLASS } from '@/lib/exerciseDb';
+import { MUSCLE_TAG_CLASS, muscleLabel, type ExerciseRow } from '@/lib/exerciseDb';
 import { useDate } from '@/contexts/DateContext';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
@@ -23,6 +23,7 @@ import { Plus, Trash2, Loader as Loader2, ClipboardPaste, Tag } from 'lucide-rea
 interface ExerciseDraft {
   exercise: string;
   sets: { reps?: string; weight?: string; duration?: string }[];
+  info?: Pick<ExerciseRow, 'primary_muscles' | 'secondary_muscles'>;
 }
 
 export default function NewWorkout() {
@@ -205,9 +206,11 @@ export default function NewWorkout() {
               <ExerciseAutocomplete
                 value={ex.exercise}
                 className="font-medium"
-                onChange={(name) => { const c = [...exs]; c[ei].exercise = name; setExs(c); }}
-                onPick={(name, group) => {
-                  const c = [...exs]; c[ei].exercise = name; setExs(c);
+                onChange={(name) => { const c = [...exs]; if (c[ei].exercise !== name) c[ei].info = undefined; c[ei].exercise = name; setExs(c); }}
+                onPick={(name, group, row) => {
+                  const c = [...exs]; c[ei].exercise = name;
+                  c[ei].info = row ? { primary_muscles: row.primary_muscles, secondary_muscles: row.secondary_muscles } : undefined;
+                  setExs(c);
                   tagMutation.mutate({ name, group });
                 }}
               />
@@ -223,6 +226,14 @@ export default function NewWorkout() {
                 </span>
               ) : null;
             })()}
+            {ex.info && (ex.info.primary_muscles?.length ?? 0) > 0 && (
+              <div className="text-[11px] text-muted-foreground space-y-0.5">
+                <p><span className="font-medium text-foreground">Primary:</span> {(ex.info.primary_muscles ?? []).map(muscleLabel).join(', ')}</p>
+                {(ex.info.secondary_muscles?.length ?? 0) > 0 && (
+                  <p><span className="font-medium text-foreground">Secondary:</span> {(ex.info.secondary_muscles ?? []).map(muscleLabel).join(', ')}</p>
+                )}
+              </div>
+            )}
             {ex.exercise.trim() && resolveMuscleGroup(ex.exercise, tags) === null && (
               <div className="flex items-center gap-2 p-2 rounded-lg bg-secondary text-xs">
                 <Tag className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
