@@ -1,0 +1,49 @@
+name: Project checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "project-brain/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: project-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-and-code:
+    name: Documentation and application checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Project Brain files exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in             AGENTS.md             brain/README.md             brain/PROJECT_BRAIN_FRAMEWORK.md             brain/fittrack/PROJECT_OVERVIEW.md             brain/fittrack/VERIFIED_STATE.md             brain/fittrack/DECISIONS.md             brain/fittrack/ROADMAP.md; do
+            test -s "$file" || { echo "::error::Required Project Brain file is missing or empty: $file"; exit 1; }
+          done
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
