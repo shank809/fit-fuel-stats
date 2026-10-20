@@ -1,38 +1,42 @@
 # FitTrack — Roadmap
 
-These are candidate work items, not authorization to execute them. Priority can change as new evidence arrives.
+These are candidate work items, not authorization to execute them.
 
-## P0 — Review and establish the baseline
-- [ ] Review this Project Brain pull request.
-- [ ] Observe the first GitHub Actions run; fix only issues supported by its logs.
-- [ ] Confirm the actual default branch and merge only after review.
+## P0 — Review the Project Brain baseline
+- [ ] Review this pull request and its updated CI results.
+- [ ] Merge only after review; `main` remains unchanged until then.
 
-**Acceptance:** shared instructions and baseline docs are merged, and CI results are visible without changing production.
+**Acceptance:** shared instructions and the code map are reviewed, and test/build/lint results are visible independently.
 
-## P1 — Improve the code map
-- [ ] Map app entry points, routes, key components, hooks, services, and database access.
-- [ ] Document the actual auth/session model and major data flows from code.
-- [ ] Identify existing tests and gaps.
+## P1 — Understand quality baseline
+- [ ] Inspect the existing Vitest suite and record test coverage and results.
+- [ ] Review the 181 lint errors and 13 warnings from the first CI run; prioritize by risk and touched code rather than mass auto-fixing.
+- [ ] Capture build results from the updated workflow.
 
-**Acceptance:** a new coding agent can find the relevant implementation without guessing.
+**Acceptance:** known quality failures are visible and can be addressed incrementally without unrelated rewrites.
 
 ## P1 — Reconcile backend and repository state
-- [ ] Compare current migrations, generated types, frontend queries, and live schema.
-- [ ] Recheck the historical RPE discrepancy and other reported schema notes.
-- [ ] Produce a read-only discrepancy report before proposing any live migration.
+- [ ] Use an approved read-only connection to confirm the live `workout_sets.rpe` column and constraints.
+- [ ] Recheck live schema, RLS policies and required RPCs against migrations/types.
+- [ ] Produce a read-only discrepancy report before proposing any production change.
 
 **Approval gate:** no production migration, RLS/policy change, or data mutation without explicit user approval.
 
-## P2 — Add safe documentation maintenance
-- [ ] Define which changes should trigger a Project Brain review.
-- [ ] Add lightweight automated checks for required docs and repository quality.
-- [ ] Consider a scheduled review reminder/report if the user wants it.
+## P1 — Decide the RPE feature scope
+- [ ] Confirm whether per-set RPE should be entered manually, defaulted, or omitted.
+- [ ] Design the smallest coherent implementation across set UI, persistence, generated types, and training-load query.
+- [ ] Add tests and validate against a non-production schema first.
 
-**Acceptance:** automation detects drift or requests review; it does not silently mutate production or merge changes.
+**Acceptance:** RPE behavior is consistent end-to-end, with any live migration separately reviewed and approved.
+
+## P2 — Safe documentation maintenance
+- [ ] Keep architecture, evidence, decisions and roadmap updated alongside material code changes.
+- [ ] Consider a scheduled review reminder/report if wanted.
+- [ ] Keep CI as a checker only; no automatic deployment, merge, or live DB mutation.
 
 ## P2 — Make the framework portable
 - [ ] Add a concise setup guide for adopting the framework in another repository.
 - [ ] Keep generic instructions separate from FitTrack-specific knowledge.
-- [ ] Test the bootstrap instructions with at least one additional coding agent.
+- [ ] Validate bootstrap instructions with a second coding agent.
 
 **Acceptance:** the same framework can be copied into another repository with a small project-specific configuration.
