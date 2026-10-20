@@ -1,34 +1,39 @@
 # FitTrack — Verified State and Open Discrepancies
 
-**Baseline date:** 2026-10-20  
-**Important:** “Verified” below refers to the source and time stated, not a live production check performed by this PR.
+**Repository review date:** 2026-10-21  
+**Important:** A repository check is not a live production check. Live schema and deployed function state have not been queried during this review.
 
-## Repository inspection
-- **Verified during read-only inspection:** `README.md` was a Lovable starter placeholder rather than project documentation.
-- **Verified during read-only inspection:** `package.json` identifies a Vite/React/TypeScript application and defines build, lint, and Vitest test scripts.
-- **Verified during read-only inspection:** `supabase/config.toml` contains project ID `hwalsdxzrianqwdvyjbc`.
-- **Verified during read-only inspection:** no root `AGENTS.md`, `docs/README.md`, or `.github/workflows/` directory was found at the inspected paths.
-- **Not checked in this PR:** whether the current application builds, lints, or passes tests. The workflow added in this branch is intended to run those checks in GitHub Actions.
+## Repository and workflow evidence
 
-## Prior live-backend audit (reported; not re-run for this PR)
-An earlier read-only audit reported 14 live tables: `profiles`, `foods`, `food_log`, `user_foods`, `meal_presets`, `recipes`, `workouts`, `workout_sets`, `steps_log`, `bodyweight_log`, `daily_checkin`, `exercises`, `user_exercise_tags`, and `user_api_keys`. That audit also reported RLS enabled with policies on all tables, plus functions/triggers. Re-check before relying on this as current production state.
+- **Verified:** `package.json` defines Vite build, ESLint, and Vitest test scripts.
+- **Verified:** `supabase/config.toml` contains project ID `hwalsdxzrianqwdvyjbc`.
+- **Verified:** the reviewed `main` branch's `README.md` was a Lovable starter placeholder.
+- **Verified:** the first Project Brain branch adds shared instructions and a CI workflow; no app source, migrations, secrets, or production data were changed by that initial documentation commit.
+- **Observed GitHub Actions run:** dependency installation succeeded. Lint failed with **181 errors and 13 warnings** across existing app files. The test and build steps were skipped because the original workflow stopped at lint. The workflow is being adjusted so tests and build execute independently after successful dependency installation while the workflow still reports lint failure.
+- **Not yet verified:** test and production build results. Observe the next workflow run before recording them as passed or failed.
 
-## Known discrepancy: workout-set RPE (reported by earlier code/schema audit)
-- Migration file: `supabase/migrations/20260603034743_add_rpe_to_workout_sets.sql`.
-- Earlier live schema audit reported `workout_sets.rpe` was absent, despite the migration file existing.
-- Earlier code audit reported `src/lib/trainingLoad.ts` contains an RPE factor, while `src/hooks/useTrainingLoad.tsx` supplies `rpe: null` and does not select the column.
-- Earlier audit reported workout entry and AI workout coaching did not collect/save RPE, and generated database types did not include it.
-- **Interpretation:** the RPE pathway appeared incomplete at the time of that audit. This is a reported historical finding, not re-verified against the current branch or live database.
-- **Safety:** do not apply this or any other migration to the live backend as part of documentation setup. Inspect current code, migration history, and live schema separately and get explicit approval before production changes.
+## Current repository RPE path — verified by source inspection
 
-## Other reported schema note
-- An earlier audit reported `profiles.eating_window_start/end` were absent, with no code references found at that time.
-- An earlier audit reported `profiles.nvidia_api_key` was absent because provider keys had moved to `user_api_keys`.
-- Both are historical audit notes and must be rechecked before relevant changes.
+- Migration file: `supabase/migrations/20260603034743_add_rpe_to_workout_sets.sql` adds nullable integer `rpe` with a 1–10 constraint if absent.
+- `src/lib/trainingLoad.ts` defines an RPE factor and `WorkoutSetForLoad.rpe`.
+- `src/hooks/useTrainingLoad.tsx` selects only `workout_id, exercise, weight_kg, reps` from `workout_sets`, then maps each row to `rpe: null`.
+- `src/integrations/supabase/types.ts` omits `rpe` from `workout_sets.Row`, `Insert`, and `Update`.
+- The reviewed `NewWorkout.tsx` draft-set type contains reps, weight, and duration but no RPE field.
+- **Conclusion:** RPE-aware code exists, but the current repository path does not feed actual RPE values into the training-load calculation. This repository-level finding is confirmed. Whether the live database has the column remains unknown in this review.
 
-## What this PR does not establish
-- It does not prove the current live schema matches repository migrations.
-- It does not run or deploy database migrations.
-- It does not inspect or expose secrets.
-- It does not establish that a GitHub workflow passed; results must be observed after GitHub runs it.
-- It does not change application behavior or production data.
+## Prior live-backend audit (reported, not re-run)
+
+An earlier read-only audit reported 14 live tables: `profiles`, `foods`, `food_log`, `user_foods`, `meal_presets`, `recipes`, `workouts`, `workout_sets`, `steps_log`, `bodyweight_log`, `daily_checkin`, `exercises`, `user_exercise_tags`, and `user_api_keys`. That audit also reported RLS enabled with policies on all tables, plus functions/triggers. Treat this as a historical snapshot, not current production verification.
+
+## Other historical notes (not rechecked live)
+
+- An earlier audit reported `profiles.eating_window_start/end` absent and not referenced by code at that time.
+- Current repository code's `useNvidiaKey.tsx` uses `has_nvidia_api_key` and `set_nvidia_api_key` RPCs, and describes the `user_api_keys` table as write-only from the client. Generated types declare both RPCs. This is repository evidence, not confirmation that the live RPCs are deployed.
+- `supabase/functions/nvidia-coaching/index.ts` and `supabase/functions/estimate-food/index.ts` exist in the repository. Their deployed status and configured runtime secrets are unknown.
+
+## Safety limits
+
+- No live schema query, migration, Edge Function deployment, or production mutation was performed.
+- A migration file existing does not mean it ran.
+- Generated types do not prove the live schema.
+- Never apply a migration or change RLS/security policy to the live Lovable-managed backend without explicit approval.
