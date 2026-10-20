@@ -5,10 +5,12 @@ The Project Brain is a compact, maintained source of context for people and AI a
 ## Read first
 1. `../AGENTS.md` — safety and working rules for coding agents.
 2. `PROJECT_BRAIN_FRAMEWORK.md` — reusable framework that can be copied into other projects.
-3. `fittrack/PROJECT_OVERVIEW.md` — what this app is and how it is structured.
-4. `fittrack/VERIFIED_STATE.md` — known state, evidence, gaps, and uncertainty.
-5. `fittrack/DECISIONS.md` — decisions and constraints that should not be re-litigated without new evidence.
-6. `fittrack/ROADMAP.md` — proposed next work, not an automatic authorization to execute it.
+3. `fittrack/PROJECT_OVERVIEW.md` — product purpose and domains.
+4. `fittrack/ARCHITECTURE.md` — current routes, providers, data access and domain code.
+5. `fittrack/VERIFIED_STATE.md` — evidence, checks, gaps and uncertainty.
+6. `fittrack/SCHEMA_RECONCILIATION.md` — code/migration/live-schema differences and safety sequence.
+7. `fittrack/DECISIONS.md` — decisions and constraints.
+8. `fittrack/ROADMAP.md` — proposed work, not automatic authorization to execute it.
 
 ## Evidence labels
 - **Verified:** directly checked in code, command output, or a dated audit.
@@ -27,4 +29,4 @@ Add a date and evidence source for time-sensitive or externally verified facts. 
 - Treat the live backend as protected. Documentation and local code changes do not authorize production changes.
 
 ## Current foundation
-This first version is an initial baseline assembled from a read-only repository inspection and earlier project audits. The evidence limits and unverified items are recorded in the FitTrack documents. Review the pull request before merging.
+This first version is an initial baseline assembled from read-only repository inspection and earlier project audits. Architecture details are based on repository code; live schema and deployment status are not claimed as freshly verified. See the FitTrack documents for evidence limits. Review the pull request before merging.
