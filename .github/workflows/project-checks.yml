@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  docs-and-code:
-    name: Documentation and application checks
+  docs:
+    name: Project Brain documentation checks
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -26,9 +26,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in             AGENTS.md             brain/README.md             brain/PROJECT_BRAIN_FRAMEWORK.md             brain/fittrack/PROJECT_OVERVIEW.md             brain/fittrack/VERIFIED_STATE.md             brain/fittrack/DECISIONS.md             brain/fittrack/ROADMAP.md; do
+          files=(
+            AGENTS.md
+            brain/README.md
+            brain/PROJECT_BRAIN_FRAMEWORK.md
+            brain/fittrack/PROJECT_OVERVIEW.md
+            brain/fittrack/ARCHITECTURE.md
+            brain/fittrack/VERIFIED_STATE.md
+            brain/fittrack/SCHEMA_RECONCILIATION.md
+            brain/fittrack/DECISIONS.md
+            brain/fittrack/ROADMAP.md
+          )
+          for file in "${files[@]}"; do
             test -s "$file" || { echo "::error::Required Project Brain file is missing or empty: $file"; exit 1; }
           done
+
+  application:
+    name: Application checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -37,13 +55,19 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        id: install
         run: npm ci
 
       - name: Lint
+        id: lint
         run: npm run lint
 
       - name: Test
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        id: test
         run: npm test
 
       - name: Build
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        id: build
         run: npm run build
