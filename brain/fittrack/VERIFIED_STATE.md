@@ -9,8 +9,8 @@
 - **Verified:** `supabase/config.toml` contains project ID `hwalsdxzrianqwdvyjbc`.
 - **Verified:** the reviewed `main` branch's `README.md` was a Lovable starter placeholder.
 - **Verified:** the first Project Brain branch adds shared instructions and a CI workflow; no app source, migrations, secrets, or production data were changed by that initial documentation commit.
-- **Observed GitHub Actions run:** dependency installation succeeded. Lint failed with **181 errors and 13 warnings** across existing app files. The test and build steps were skipped because the original workflow stopped at lint. The workflow is being adjusted so tests and build execute independently after successful dependency installation while the workflow still reports lint failure.
-- **Not yet verified:** test and production build results. Observe the next workflow run before recording them as passed or failed.
+- **Observed GitHub Actions run (run 39456543410, commit `540ca6d`):** dependency installation succeeded; lint failed with **181 errors and 13 warnings** across existing app files; Vitest tests passed; production build passed. The documentation-check job also passed. The overall workflow correctly remains failed because lint failed.
+- **Interpretation:** the existing application quality baseline has a substantial lint backlog, but the test suite and production build passed in this run. Do not mass-auto-fix unrelated lint issues as part of documentation setup.
 
 ## Current repository RPE path — verified by source inspection
 
