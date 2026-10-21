@@ -9,8 +9,9 @@ The Project Brain is a compact, maintained source of context for people and AI a
 4. `fittrack/ARCHITECTURE.md` — current routes, providers, data access and domain code.
 5. `fittrack/VERIFIED_STATE.md` — evidence, checks, gaps and uncertainty.
 6. `fittrack/SCHEMA_RECONCILIATION.md` — code/migration/live-schema differences and safety sequence.
-7. `fittrack/DECISIONS.md` — decisions and constraints.
-8. `fittrack/ROADMAP.md` — proposed work, not automatic authorization to execute it.
+7. `fittrack/QUALITY_BASELINE.md` — current automated-test scope, recorded CI results, lint backlog and safe test priorities.
+8. `fittrack/DECISIONS.md` — decisions and constraints.
+9. `fittrack/ROADMAP.md` — proposed work, not automatic authorization to execute it.
 
 ## Evidence labels
 - **Verified:** directly checked in code, command output, or a dated audit.
@@ -29,4 +30,4 @@ Add a date and evidence source for time-sensitive or externally verified facts. 
 - Treat the live backend as protected. Documentation and local code changes do not authorize production changes.
 
 ## Current foundation
-This first version is an initial baseline assembled from read-only repository inspection and earlier project audits. Architecture details are based on repository code; live schema and deployment status are not claimed as freshly verified. See the FitTrack documents for evidence limits. Review the pull request before merging.
+This first version is an initial baseline assembled from read-only repository inspection and earlier project audits. Architecture details are based on repository code; live schema and deployment status are not claimed as freshly verified. The quality baseline documents the small existing test suite and the current recorded CI findings. See the FitTrack documents for evidence limits. Review the pull request before merging.
