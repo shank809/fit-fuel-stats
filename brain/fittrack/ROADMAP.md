@@ -8,19 +8,24 @@ These are candidate work items, not authorization to execute them.
 
 **Acceptance:** shared instructions and the code map are reviewed, and test/build/lint results are visible independently.
 
-## P1 — Understand quality baseline
-- [ ] Inspect the existing Vitest suite and record test coverage and results.
-- [ ] Review the 181 lint errors and 13 warnings from the first CI run; prioritize by risk and touched code rather than mass auto-fixing.
-- [ ] Capture build results from the updated workflow.
+## P1 — Improve the quality baseline
+- [x] Inspect the current Vitest test directory and record the scope of the existing suite.
+- [x] Record the previously observed CI results and lint backlog.
+- [x] Document the default Supabase build target and the limits of what that proves.
+- [ ] Capture a fresh, complete lint report and categorize findings by rule and file.
+- [ ] Add deterministic tests for high-value pure domain calculations before changing feature behavior.
 
-**Acceptance:** known quality failures are visible and can be addressed incrementally without unrelated rewrites.
+See [QUALITY_BASELINE.md](./QUALITY_BASELINE.md) for evidence and recommended priorities.
+
+**Acceptance:** test limitations and lint debt are explicit, and the next fixes are selected by risk rather than by bulk auto-fix.
 
 ## P1 — Reconcile backend and repository state
-- [ ] Use an approved read-only connection to confirm the live `workout_sets.rpe` column and constraints.
+- [ ] Use an approved read-only method to reconfirm the live `workout_sets.rpe` column and constraints.
 - [ ] Recheck live schema, RLS policies and required RPCs against migrations/types.
 - [ ] Produce a read-only discrepancy report before proposing any production change.
+- [ ] Confirm which environment variables/configuration the deployed Lovable app uses before any deployment or backend work.
 
-**Approval gate:** no production migration, RLS/policy change, or data mutation without explicit user approval.
+**Approval gate:** no production migration, RLS/policy change, backend connection change, or data mutation without explicit user approval.
 
 ## P1 — Decide the RPE feature scope
 - [ ] Confirm whether per-set RPE should be entered manually, defaulted, or omitted.
