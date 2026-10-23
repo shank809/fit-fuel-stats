@@ -5,13 +5,14 @@ The Project Brain is a compact, maintained source of context for people and AI a
 ## Read first
 1. `../AGENTS.md` — safety and working rules for coding agents.
 2. `PROJECT_BRAIN_FRAMEWORK.md` — reusable framework that can be copied into other projects.
-3. `fittrack/PROJECT_OVERVIEW.md` — product purpose and domains.
-4. `fittrack/ARCHITECTURE.md` — current routes, providers, data access and domain code.
-5. `fittrack/VERIFIED_STATE.md` — evidence, checks, gaps and uncertainty.
-6. `fittrack/SCHEMA_RECONCILIATION.md` — code/migration/live-schema differences and safety sequence.
-7. `fittrack/QUALITY_BASELINE.md` — current automated-test scope, recorded CI results, lint backlog and safe test priorities.
-8. `fittrack/DECISIONS.md` — decisions and constraints.
-9. `fittrack/ROADMAP.md` — proposed work, not automatic authorization to execute it.
+3. `PORTABILITY_GUIDE.md` — practical steps for adopting the framework in another repository.
+4. `fittrack/PROJECT_OVERVIEW.md` — product purpose and domains.
+5. `fittrack/ARCHITECTURE.md` — current routes, providers, data access and domain code.
+6. `fittrack/VERIFIED_STATE.md` — evidence, checks, gaps and uncertainty.
+7. `fittrack/SCHEMA_RECONCILIATION.md` — code/migration/live-schema differences and safety sequence.
+8. `fittrack/QUALITY_BASELINE.md` — current automated-test scope, recorded CI results, lint backlog and safe test priorities.
+9. `fittrack/DECISIONS.md` — decisions and constraints.
+10. `fittrack/ROADMAP.md` — proposed work, not automatic authorization to execute it.
 
 ## Evidence labels
 - **Verified:** directly checked in code, command output, or a dated audit.
