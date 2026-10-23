@@ -1,6 +1,6 @@
 # FitTrack — Quality Baseline
 
-**Review date:** 2026-10-23  
+**Review date:** 2026-10-24  
 **Scope:** Repository test/lint review and the recorded GitHub Actions run. No application runtime code or live backend was changed during this step.
 
 ## Current automated checks
@@ -25,6 +25,7 @@ The successful tests and build are useful evidence that the new tests compile an
   - `src/lib/macros.test.ts`: BMR, step-calorie scaling, goal adjustments, muscle-group mapping, and dynamic-target fallback behavior.
   - `src/lib/dateRange.test.ts`: inclusive history bounds, calendar boundaries, week start, and day enumeration.
   - `src/lib/trainingLoad.test.ts`: RPE weighting, chronic load averaging, overall status, and empty input.
+  - `src/lib/mealDistribution.test.ts` (added 2026-10-24): fasting duration formatting, overnight fasting windows, protein-meal counts, calorie shares, and meal-gap flags. The newly added tests are awaiting a fresh CI result.
 - These new tests passed in the recorded CI run above.
 - No coverage percentage has been measured.
 
@@ -82,4 +83,5 @@ This means the repository's **default build configuration** points at that proje
 - [x] Capture the recorded CI lint report and categorize findings by rule and file.
 - [x] Add focused tests for selected pure domain modules.
 - [ ] Expand tests for nutrition calculations and critical persistence/mutation paths.
+- [ ] Confirm `mealDistribution.test.ts` passes in the latest CI run.
 - [ ] Design the RPE fix end-to-end, with live schema verification and any production migration behind separate review and explicit approval gates.
