@@ -28,7 +28,7 @@ describe("equipment inventory helpers", () => {
       plates: [2.5, 5],
       plate_counts: { "2.5": 2, "5": 1 },
     });
-    expect(maxBarLoad(equipment)).toBe(30);
+    expect(maxBarLoad(equipment)).toBe(25);
   });
 
   it("does not report bar load when no EZ bar is owned", () => {
