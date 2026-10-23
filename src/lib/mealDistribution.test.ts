@@ -34,7 +34,7 @@ describe("meal distribution and timing", () => {
     const report = analyzeMealTimingForReport([
       { meal: "breakfast", calories: 400, protein: 25, carbs: 45, fat: 10, logged_at: "2026-10-21T07:00:00.000Z" },
       { meal: "lunch", calories: 500, protein: 30, carbs: 55, fat: 12, logged_at: "2026-10-21T12:00:00.000Z" },
-      { meal: "dinner", calories: 700, protein: 35, carbs: 70, fat: 20, logged_at: "2026-10-21T18:00:00.000Z" },
+      { meal: "dinner", calories: 700, protein: 35, carbs: 70, fat: 20, logged_at: "2026-10-21T17:00:00.000Z" },
     ]);
 
     expect(report.proteinMealsAtLeast20g).toBe(3);
