@@ -30,6 +30,7 @@ jobs:
             AGENTS.md
             brain/README.md
             brain/PROJECT_BRAIN_FRAMEWORK.md
+            brain/PORTABILITY_GUIDE.md
             brain/fittrack/PROJECT_OVERVIEW.md
             brain/fittrack/ARCHITECTURE.md
             brain/fittrack/VERIFIED_STATE.md
