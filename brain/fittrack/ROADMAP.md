@@ -40,8 +40,8 @@ See [QUALITY_BASELINE.md](./QUALITY_BASELINE.md) for evidence and recommended pr
 - [ ] Keep CI as a checker only; no automatic deployment, merge, or live DB mutation.
 
 ## P2 — Make the framework portable
-- [ ] Add a concise setup guide for adopting the framework in another repository.
-- [ ] Keep generic instructions separate from FitTrack-specific knowledge.
+- [x] Add a concise setup guide for adopting the framework in another repository.
+- [x] Keep generic instructions separate from FitTrack-specific knowledge.
 - [ ] Validate bootstrap instructions with a second coding agent.
 
 **Acceptance:** the same framework can be copied into another repository with a small project-specific configuration.
