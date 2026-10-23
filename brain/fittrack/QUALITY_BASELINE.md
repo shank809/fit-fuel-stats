@@ -25,7 +25,9 @@ The successful tests and build are useful evidence that the new tests compile an
   - `src/lib/macros.test.ts`: BMR, step-calorie scaling, goal adjustments, muscle-group mapping, and dynamic-target fallback behavior.
   - `src/lib/dateRange.test.ts`: inclusive history bounds, calendar boundaries, week start, and day enumeration.
   - `src/lib/trainingLoad.test.ts`: RPE weighting, chronic load averaging, overall status, and empty input.
-  - `src/lib/mealDistribution.test.ts` (added 2026-10-24): fasting duration formatting, overnight fasting windows, protein-meal counts, calorie shares, and meal-gap flags. The newly added tests are awaiting a fresh CI result.
+  - `src/lib/mealDistribution.test.ts` (added 2026-10-24): fasting duration formatting, overnight fasting windows, protein-meal counts, calorie shares, and meal-gap flags.
+  - `src/lib/equipment.test.ts` (added 2026-10-24): equipment normalization, maximum bar load, equipment payload mapping, and empty-inventory detection.
+- The newly added meal-timing and equipment tests are awaiting a fresh CI result.
 - These new tests passed in the recorded CI run above.
 - No coverage percentage has been measured.
 
