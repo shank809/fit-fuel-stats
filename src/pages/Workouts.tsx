@@ -325,7 +325,7 @@ function WorkoutCalendar({ selectedDate, onDateSelect }: WorkoutCalendarProps) {
     const todayStr = todayDate.toISOString().slice(0, 10);
     const yesterdayStr = yesterdayDate.toISOString().slice(0, 10);
     if (workoutDays.has(todayStr) || workoutDays.has(yesterdayStr)) {
-      let checkDate = workoutDays.has(todayStr) ? todayDate : yesterdayDate;
+      const checkDate = workoutDays.has(todayStr) ? todayDate : yesterdayDate;
       currentStreak = 0;
       while (workoutDays.has(checkDate.toISOString().slice(0, 10))) {
         currentStreak++;
