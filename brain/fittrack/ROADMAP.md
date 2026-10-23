@@ -13,7 +13,7 @@ These are candidate work items, not authorization to execute them.
 - [x] Record the previously observed CI results and lint backlog.
 - [x] Document the default Supabase build target and the limits of what that proves.
 - [ ] Capture a fresh, complete lint report and categorize findings by rule and file.
-- [x] Add deterministic tests for high-value pure domain calculations before changing feature behavior (macro targets, date ranges, training load, and meal timing/fasting helpers).
+- [x] Add deterministic tests for high-value pure domain calculations before changing feature behavior (macro targets, date ranges, training load, meal timing/fasting helpers, and equipment inventory calculations).
 
 See [QUALITY_BASELINE.md](./QUALITY_BASELINE.md) for evidence and recommended priorities.
 
